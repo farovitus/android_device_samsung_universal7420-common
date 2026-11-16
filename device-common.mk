@@ -104,6 +104,9 @@ PRODUCT_COPY_FILES += \
 # RenderEngine join the foreground cpuset (A53 and A57) instead of
 # system-background (A53 only). The system cgroups.json covers every
 # controller the 6.6 kernel has, so no vendor cgroups.json is shipped.
+# The Pixel power HAL applies SCHED_QOS_* profiles to ADPF threads. On
+# Pixel they write /proc/vendor_sched, which our kernel lacks, so they
+# are defined here with no actions.
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/task_profiles.json:$(TARGET_COPY_OUT_VENDOR)/etc/task_profiles.json
 
