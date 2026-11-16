@@ -126,6 +126,12 @@
             "Value": "420000000"
         },
         {
+            "PowerHint": "INTERACTION",
+            "Node": "PMQoSCpuDmaLatency",
+            "Duration": 100,
+            "Value": "44"
+        },
+        {
             "PowerHint": "LAUNCH",
             "Node": "CPUBigClusterMinFreq",
             "Duration": 5000,
