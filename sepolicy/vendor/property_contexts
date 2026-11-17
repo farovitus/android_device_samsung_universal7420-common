@@ -50,15 +50,6 @@ ril.clatd.                       u:object_r:clatd_radio_prop:s0
 ril.phone.connected.             u:object_r:vendor_radio_prop:s0
 vendor.rild.                     u:object_r:vendor_radio_prop:s0
 vendor.sec.rild.                 u:object_r:vendor_radio_prop:s0
-# Samsung CSC, OMC and multi-SIM settings that libsec-ril's ESAR thread
-# reads; unlabelled they fall to default_prop, which rild may not read.
-ro.csc.                          u:object_r:vendor_radio_prop:s0
-ro.omc.region                    u:object_r:vendor_radio_prop:s0 exact
-ro.product_ship                  u:object_r:vendor_radio_prop:s0 exact
-ro.simbased.changetype           u:object_r:vendor_radio_prop:s0 exact
-ro.multisim.default_network      u:object_r:vendor_radio_prop:s0 exact
-persist.ril.esim.slotswitch      u:object_r:vendor_radio_prop:s0 exact
-persist.ims.mock.mno             u:object_r:vendor_radio_prop:s0 exact
 
 # Wifi
 wifi.active.interface            u:object_r:wifi_prop:s0
