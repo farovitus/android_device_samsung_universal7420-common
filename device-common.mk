@@ -152,10 +152,10 @@ endif
 
 # Graphics: minigbm's AIDL allocator and stable-C mapper 5, from the same
 # minigbm source (patches/external/minigbm) as the buffers' handle layout
-# the gralloc0 module, Mesa and the HWC read.
+# the gralloc0 module, Mesa and the HWC read. The composer is vendor/nk's
+# AIDL composer3 service (nk_composer3.s6kms, in nk_gfx.mk).
 PRODUCT_PACKAGES += \
 	android.hardware.graphics.allocator-service.minigbm \
-	android.hardware.graphics.composer@2.1-service \
 	mapper.minigbm
 
 # Health: the AIDL service also runs charger mode (vendor.charger)
