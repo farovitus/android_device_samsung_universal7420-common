@@ -211,6 +211,25 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
 	$(COMMON_PATH)/configs/media/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml
 
+# Hardware video codecs: AOSP's V4L2 Codec2 HAL over the kernel's s5p-mfc
+# driver (MFC v9). The 64-bit service only; both variants define the same
+# service. The HAL allocates its output through the gralloc pool, which
+# CCodec offers only when the pool mask has it (0x70000, Pixel's value);
+# without it the HAL's frame pool dereferences a missing block pool.
+PRODUCT_SOONG_NAMESPACES += \
+	external/v4l2_codec2
+
+PRODUCT_PACKAGES += \
+	android.hardware.media.c2@1.2-service-v4l2:64 \
+	libc2plugin_store
+
+PRODUCT_COPY_FILES += \
+	$(COMMON_PATH)/configs/media/media_codecs_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_c2.xml \
+	$(COMMON_PATH)/configs/seccomp/android.hardware.media.c2-extended-seccomp_policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/android.hardware.media.c2-extended-seccomp_policy
+
+PRODUCT_VENDOR_PROPERTIES += \
+	debug.stagefright.c2-poolmask=458752
+
 # Network
 PRODUCT_PACKAGES += \
 	netutils-wrapper-1.0

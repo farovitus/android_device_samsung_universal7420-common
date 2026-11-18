@@ -1,0 +1,17 @@
+# Syscalls the V4L2 Codec2 HAL uses that the AOSP default c2 policy
+# (android.hardware.media.c2-default-arm64.policy) does not allow.
+# V4L2Device::... creates its poll interrupt fd with eventfd().
+eventfd2: 1
+# libchrome message pumps / FileDescriptorWatcher (libevent epoll backend).
+epoll_create1: 1
+epoll_ctl: 1
+epoll_pwait: 1
+fcntl: 1
+# debuggerd's crash dump handler runs in the crashing process; without these
+# a native crash dies with SIGSYS before its tombstone is written
+# (crash_dump.arm64.policy in com.android.media.swcodec).
+getppid: 1
+recvfrom: 1
+setsockopt: 1
+sysinfo: 1
+uname: 1

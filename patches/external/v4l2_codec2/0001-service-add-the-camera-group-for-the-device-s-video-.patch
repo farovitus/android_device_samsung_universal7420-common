@@ -1,0 +1,44 @@
+From 2ad3db94788cd2ab224ad5309cf0d4e94659f70e Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Wed, 18 Nov 2026 18:43:41 +0200
+Subject: [PATCH] service: add the camera group for the device's video nodes
+
+My device's ueventd gives the V4L2 nodes, the MFC codec's among them, to
+group camera (0660 system camera). Without the group the HAL cannot open
+the decoder and reports no codecs. Add it to both service variants.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ service/android.hardware.media.c2@1.2-service-v4l2-32.rc | 2 +-
+ service/android.hardware.media.c2@1.2-service-v4l2-64.rc | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/service/android.hardware.media.c2@1.2-service-v4l2-32.rc b/service/android.hardware.media.c2@1.2-service-v4l2-32.rc
+index 4fe0ccb..0a3e52b 100644
+--- a/service/android.hardware.media.c2@1.2-service-v4l2-32.rc
++++ b/service/android.hardware.media.c2@1.2-service-v4l2-32.rc
+@@ -1,7 +1,7 @@
+ service android-hardware-media-c2-v4l2-hal-1-2 /vendor/bin/hw/android.hardware.media.c2@1.2-service-v4l2-32
+     class hal
+     user media
+-    group mediadrm drmrpc
++    group mediadrm drmrpc camera
+     ioprio rt 4
+     task_profiles ProcessCapacityHigh
+     setenv MESA_GLSL_CACHE_DISABLE 1
+diff --git a/service/android.hardware.media.c2@1.2-service-v4l2-64.rc b/service/android.hardware.media.c2@1.2-service-v4l2-64.rc
+index 9869c6b..3041b8b 100644
+--- a/service/android.hardware.media.c2@1.2-service-v4l2-64.rc
++++ b/service/android.hardware.media.c2@1.2-service-v4l2-64.rc
+@@ -1,7 +1,7 @@
+ service android-hardware-media-c2-v4l2-hal-1-2 /vendor/bin/hw/android.hardware.media.c2@1.2-service-v4l2-64
+     class hal
+     user media
+-    group mediadrm drmrpc
++    group mediadrm drmrpc camera
+     ioprio rt 4
+     task_profiles ProcessCapacityHigh
+     setenv MESA_GLSL_CACHE_DISABLE 1
+-- 
+2.54.0 (Apple Git-157)
+
