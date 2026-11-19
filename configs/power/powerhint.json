@@ -58,7 +58,7 @@
             "Path": "/sys/class/devfreq/14ac0000.gpu/min_freq",
             "Values": [
                 "544000000",
-                "420000000",
+                "350000000",
                 "0"
             ],
             "ResetOnInit": true
@@ -123,7 +123,7 @@
             "PowerHint": "INTERACTION",
             "Node": "GPUMinFreq",
             "Duration": 100,
-            "Value": "420000000"
+            "Value": "350000000"
         },
         {
             "PowerHint": "INTERACTION",
@@ -267,7 +267,7 @@
             "PowerHint": "EXPENSIVE_RENDERING",
             "Node": "GPUMinFreq",
             "Duration": 0,
-            "Value": "420000000"
+            "Value": "350000000"
         },
         {
             "PowerHint": "LOW_POWER",
