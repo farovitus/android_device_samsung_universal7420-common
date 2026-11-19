@@ -3,7 +3,9 @@
      Measured on the phone 2026-11-18 through MediaCodec, without a surface:
      H.264 High 1080p60 76-80 fps, HEVC Main 1080p60 82-84 fps, HEVC Main
      2160p30 21-22 fps. 4K therefore claims no 30 fps performance point.
-     VP8/VP9 and the encoders are left out until they are verified. -->
+     VP8/VP9 are left out until they are verified. The encoders take
+     NV12 from the framework, at most 1920x1088 until the MFC bus QoS
+     holds 4K, and claim no performance point until one is measured. -->
 <MediaCodecs>
     <Decoders>
         <MediaCodec name="c2.v4l2.avc.decoder" type="video/avc">
@@ -27,4 +29,15 @@
             <Feature name="adaptive-playback" />
         </MediaCodec>
     </Decoders>
+    <Encoders>
+        <MediaCodec name="c2.v4l2.avc.encoder" type="video/avc">
+            <Limit name="size" min="32x32" max="1920x1088" />
+            <Limit name="alignment" value="2x2" />
+            <Limit name="block-size" value="16x16" />
+            <Limit name="blocks-per-second" min="1" max="489600" />
+            <Limit name="bitrate" range="1-50000000" />
+            <Limit name="concurrent-instances" max="4" />
+            <Feature name="bitrate-modes" value="VBR,CBR" />
+        </MediaCodec>
+    </Encoders>
 </MediaCodecs>
