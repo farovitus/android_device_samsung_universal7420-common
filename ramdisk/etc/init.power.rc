@@ -12,12 +12,12 @@ on boot
 
     # schedutil raises the clock as soon as its default rate limit (750 us
     # on 6.18) allows, and lowers it only when nothing has asked for the
-    # current clock for 10 ms. With no hold the clock drops between the
+    # current clock for 4 ms. With no hold the clock drops between the
     # bursts of each 16.7 ms frame, so each frame starts slow. A hold
     # longer than a frame never lets it drop: the per-frame clamps
     # (SurfaceFlinger's, the apps' ADPF hints) ask for 1.2-1.8 GHz every
     # frame and pin the A57 there at 10-20 % load.
-    write /sys/devices/system/cpu/cpufreq/schedutil/down_hold_us 10000
+    write /sys/devices/system/cpu/cpufreq/schedutil/down_hold_us 4000
 
     # Top-app utilisation clamp for the power HAL's touch and launch boosts.
     chown system system /dev/cpuctl/top-app/cpu.uclamp.min
