@@ -176,6 +176,10 @@ genfscon sysfs /devices/platform/bbd.0/nstandby                     u:object_r:s
 
 # 6.6: the BCM4773 sensor hub's IIO devices, under the SPI1 controller.
 genfscon sysfs /devices/platform/soc@0/14d30000.spi                 u:object_r:sysfs_ssp_iio:s0
+# The Exynos ADC's IIO device. The sensors HAL reads every IIO device's
+# name while it looks for the hub; file_contexts' [hex].adc path is one
+# sysfs never takes.
+genfscon sysfs /devices/platform/soc@0/13620000.adc                 u:object_r:sysfs_iio:s0
 
 # 6.6 DRM: libdrm reads each DRM device's uevent to identify it (exynos-drm
 # display, the early simple-framebuffer, the panfrost GPU). sysfs_gpu is
