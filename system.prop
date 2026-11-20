@@ -16,16 +16,15 @@ debug.sf.enable_adpf_cpu_hint=false
 ro.surface_flinger.uclamp.min=600
 debug.hwui.use_hint_manager=true
 # SurfaceFlinger timing as durations: the app starts 16.8 ms before SF,
-# and SF starts 10.5 ms before present, also in the early (animation)
-# state now that the shade composes on DECON; 15.8 ms when SF composes
-# on the GPU. With the default 16.6 + 16.6 ms the app wakes two vsyncs
-# early and waits for buffers.
+# and SF starts 10.5 ms before present (15.8 ms when SF composes on the
+# GPU). With the default 16.6 + 16.6 ms the app wakes two vsyncs early
+# and waits for buffers.
 debug.sf.use_phase_offsets_as_durations=1
 debug.sf.late.app.duration=16823688
 debug.sf.early.app.duration=16823688
 debug.sf.earlyGl.app.duration=16823688
 debug.sf.late.sf.duration=10500000
-debug.sf.early.sf.duration=10500000
+debug.sf.early.sf.duration=15823688
 debug.sf.earlyGl.sf.duration=15823688
 
 # Media. No IOmx service is declared, so the default Codec2 input surface
