@@ -32,6 +32,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
 	$(COMMON_PATH)/configs/public.libraries.txt:$(TARGET_COPY_OUT_VENDOR)/etc/public.libraries.txt
 
+# Display: density per resolution, for Settings > Display > Screen resolution
+PRODUCT_COPY_FILES += \
+	$(COMMON_PATH)/configs/displayconfig/default.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/default.xml
+
 # AdvancedDisplay (MDNIE)
 ifeq ($(NK_HAS_MDNIE),true)
 PRODUCT_PACKAGES += \

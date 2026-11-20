@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The panel's own 1440x2560 at ro.sf.lcd_density 560, and the scaled
+    1080x1920 mode the composer adds (the VPP scales it up in DECON) at
+    560 * 3/4 = 420, so the UI keeps its size in both. DisplayManager
+    takes only the density mapping from this default file; brightness
+    still comes from the framework config.
+-->
+<displayConfiguration>
+    <densityMapping>
+        <density>
+            <width>1440</width>
+            <height>2560</height>
+            <density>560</density>
+        </density>
+        <density>
+            <width>1080</width>
+            <height>1920</height>
+            <density>420</density>
+        </density>
+    </densityMapping>
+</displayConfiguration>
