@@ -37,6 +37,9 @@ ro.hardware.hwcomposer=s6kms
 # and its supplies down, as stock does.
 vendor.hwc.s6kms.crtc_off=1
 ro.opengles.version=196609
+# minui (the charger screen) falls back to RGB565 without this, and its
+# gr_clear() then writes 32-bit pixels and runs past the end of the buffer.
+ro.minui.pixel_format=RGBX_8888
 
 # Keystore
 ro.hardware.keystore=mdfpp
