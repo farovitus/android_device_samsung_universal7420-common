@@ -117,7 +117,7 @@
             "PowerHint": "INTERACTION",
             "Node": "TAUClampBoost",
             "Duration": 100,
-            "Value": "30"
+            "Value": "50"
         },
         {
             "PowerHint": "INTERACTION",
