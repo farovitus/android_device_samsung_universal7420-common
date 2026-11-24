@@ -1,0 +1,91 @@
+From 5b8f83d813376030f9112be0ea85e6e58ff398a4 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Tue, 24 Nov 2026 20:55:02 +0200
+Subject: [PATCH] Launcher3: keep task windows square when windows have no
+ rounded corners
+
+On a panel with square corners (config_supportsRoundedCornersOnWindows
+false) the launch animation is already square, but three paths still
+clip window corners: TaskCornerRadius falls back to
+task_corner_radius_small (recents cards and the recents-to-app morph),
+and the close-to-home animations end on a circle (SpringAnimRunner for
+the Home button, HomeAnimationFactory.getEndRadius for the gesture).
+SurfaceFlinger composes every layer with a corner radius on the GPU
+(OutputLayer::isClientCompositionForced), so those frames could not use
+display planes.
+
+Return 0 in all three places.
+
+Measured on zeroflte (Exynos 7420, Lineage 24 cumulative zip -50,
+binary equivalent bind-mounted, arms X1 Q1 Q2 X2, 3 cycles each):
+  recents to app GPU-composed   22-23 % -> 15-16 %
+  recents to app RenderEngine   5.1-5.2 -> 4.0-4.3 ms
+  recents to app cadence        87.9-88.4 % -> 87.4-88.0 % (unchanged)
+  app open + Home               GPU 20-22 % -> 19-21 %, cadence within
+                                spread
+No crash; display plane errors 0. Current was not measured.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ .../android/launcher3/remoteanimations/SpringAnimRunner.kt  | 6 ++++--
+ .../src/com/android/quickstep/SwipeUpAnimationLogic.java    | 3 ++-
+ .../src/com/android/quickstep/util/TaskCornerRadius.java    | 5 ++++-
+ 3 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/quickstep/src/com/android/launcher3/remoteanimations/SpringAnimRunner.kt b/quickstep/src/com/android/launcher3/remoteanimations/SpringAnimRunner.kt
+index 50e8b42..c27c7ed 100644
+--- a/quickstep/src/com/android/launcher3/remoteanimations/SpringAnimRunner.kt
++++ b/quickstep/src/com/android/launcher3/remoteanimations/SpringAnimRunner.kt
+@@ -41,7 +41,7 @@ open class SpringAnimRunner
+ @JvmOverloads
+ constructor(
+     private val appTargets: Array<RemoteAnimationTarget>?,
+-    targetRect: RectF,
++    @Suppress("UNUSED_PARAMETER") targetRect: RectF,
+     closingWindowStartRect: RectF,
+     activityContext: ActivityContext,
+     private val startRadius: Float,
+@@ -51,7 +51,9 @@ constructor(
+     private val matrix = Matrix()
+     private val tmpPos = Point()
+     private val currentAnimTargetRectF = RectF()
+-    private val endRadius = targetRect.width().coerceAtLeast(1f) / 2f
++    // Square panel: the window shrinks into the icon without a corner clip, so
++    // SurfaceFlinger can keep it on a display plane instead of the GPU.
++    private val endRadius = 0f
+     private val surfaceApplier = SurfaceTransactionApplier(activityContext.dragLayer)
+     private val windowStartBounds = RectF(closingWindowStartRect)
+     private val windowOriginalBounds =
+diff --git a/quickstep/src/com/android/quickstep/SwipeUpAnimationLogic.java b/quickstep/src/com/android/quickstep/SwipeUpAnimationLogic.java
+index 33c5b0c..9b9dd91 100644
+--- a/quickstep/src/com/android/quickstep/SwipeUpAnimationLogic.java
++++ b/quickstep/src/com/android/quickstep/SwipeUpAnimationLogic.java
+@@ -222,7 +222,8 @@ public abstract class SwipeUpAnimationLogic implements
+ 
+         /** Returns the corner radius of the window at the end of the animation. */
+         public float getEndRadius(RectF cropRectF) {
+-            return cropRectF.width() / 2f;
++            // Square panel: no corner clip, see SpringAnimRunner.endRadius.
++            return 0f;
+         }
+ 
+         public abstract @NonNull AnimatorPlaybackController createActivityAnimationToHome();
+diff --git a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
+index 6f9c99a..7fe8075 100644
+--- a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
++++ b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
+@@ -28,7 +28,10 @@ public class TaskCornerRadius {
+     public static float get(Context context) {
+         Resources resources = context.getResources();
+         if (!supportsRoundedCornersOnWindows(resources)) {
+-            return resources.getDimension(R.dimen.task_corner_radius_small);
++            // Square panel: windows have no rounded corners, and SurfaceFlinger
++            // composes any layer with a corner radius on the GPU, so task
++            // windows stay square too.
++            return 0;
+         }
+ 
+         float overriddenRadius =
+-- 
+2.54.0 (Apple Git-157)
+

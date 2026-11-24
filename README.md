@@ -46,3 +46,7 @@ each commit body says what is owed.
   blocked buffer-release waits in a row. Already on the phone in binary
   form (cumulative zip -48); check UiBench stuffing and gesture pacing
   on the built libgui, 32-bit apps included.
+- `packages/apps/Launcher3/0001`: square recents cards and square
+  close-to-home and recents-to-app animations. Already on the phone in
+  binary form (cumulative zip -51); check on the built Launcher that
+  recents cards, Home and recents-to-app show no corner clip.
