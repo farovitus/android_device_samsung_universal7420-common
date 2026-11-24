@@ -8,11 +8,11 @@ dalvik.vm.dex2oat64.enabled=true
 ro.surface_flinger.max_frame_buffer_acquired_buffers=3
 debug.renderengine.backend=skiaglthreaded
 debug.sf.predict_hwc_composition_strategy=0
-# SurfaceFlinger main on the A57s. Under ADPF its uclamp.min sits at 2-38,
-# which fits an A53, so it composited on cpu5 at 400-600 MHz and apps
-# waited 4-5 ms for a free buffer. A fixed uclamp.min of 600 keeps it on
-# the big cores (with kernel e147acb6); about +50 mA.
-debug.sf.enable_adpf_cpu_hint=false
+# SurfaceFlinger main on the A57s through its own ADPF session, whose
+# uclamp.min range (500-722 in powerhint.json) starts above the A53
+# capacity of 495. uclamp.min 600 holds it there until the first session
+# exists.
+debug.sf.enable_adpf_cpu_hint=true
 ro.surface_flinger.uclamp.min=600
 debug.hwui.use_hint_manager=true
 # SurfaceFlinger timing as durations: the app starts 16.8 ms before SF,
