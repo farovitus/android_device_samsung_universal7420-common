@@ -1,0 +1,286 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Sat, 21 Nov 2026 19:08:00 +0200
+Subject: [PATCH] hwui: compute the stretch terms once per axis
+
+The overscroll stretch shader worked out its stretch denominator and
+edge terms per pixel, in each of its two direction branches. On my S6
+(Mali-T760, Panfrost) Arm's Mali Offline Compiler 8.7 put the captured
+Settings and Launcher shader (FS_38f819f0) at 11.5 cycles on its
+longest arithmetic path and 16.5 in total.
+
+I compute those terms once per axis on the CPU and pass them as a vec4
+and a vec2 uniform per axis. The longest path becomes 8 cycles and the
+total 9.5; work registers stay at two and uniform registers go from six
+to five. These are compiler estimates.
+
+A Panfrost GLES readback on cumulative zip -29 compared 98 renders over
+QHD and FHD coordinate ranges, both axes, both directions and zero
+stretch: all 3,612,672 RGBA channel values matched the stock shader. A
+50,000-case float32 check found at most 0.00098 px of coordinate
+difference. Not yet built into HWUI: the integrated build, the first
+stretch's timing and battery draw are unverified. Record:
+kernel_out/bringup/framebreak/README.md, "Overscroll shader arithmetic".
+---
+--- a/libs/hwui/effects/StretchEffect.cpp
++++ b/libs/hwui/effects/StretchEffect.cpp
+@@ -22,172 +22,62 @@
+ #include <SkSurface.h>
+ #include <include/effects/SkImageFilters.h>
+ 
++#include <cmath>
+ #include <memory>
+ 
+ namespace android::uirenderer {
+ 
+-static const SkString stretchShader = SkString(R"(
+-    uniform shader uContentTexture;
++namespace {
+ 
+-    // multiplier to apply to scale effect
+-    uniform float uMaxStretchIntensity;
++constexpr float kInterpolationStrength = 0.7f;
++constexpr char kContentTexture[] = "uContentTexture";
+ 
+-    // Maximum percentage to stretch beyond bounds  of target
+-    uniform float uStretchAffectedDistX;
+-    uniform float uStretchAffectedDistY;
++const SkString stretchShader(R"(
++    uniform shader uContentTexture;
++    uniform vec4 uStretchX;
++    uniform vec2 uDenominatorX;
++    uniform vec4 uStretchY;
++    uniform vec2 uDenominatorY;
+ 
+-    // Distance stretched as a function of the normalized overscroll times
+-    // scale intensity
+-    uniform float uDistanceStretchedX;
+-    uniform float uDistanceStretchedY;
+-    uniform float uInverseDistanceStretchedX;
+-    uniform float uInverseDistanceStretchedY;
+-    uniform float uDistDiffX;
+-
+-    // Difference between the peak stretch amount and overscroll amount normalized
+-    uniform float uDistDiffY;
+-
+-    // Horizontal offset represented as a ratio of pixels divided by the target width
+-    uniform float uScrollX;
+-    // Vertical offset represented as a ratio of pixels divided by the target height
+-    uniform float uScrollY;
+-
+-    // Normalized overscroll amount in the horizontal direction
+-    uniform float uOverscrollX;
+-
+-    // Normalized overscroll amount in the vertical direction
+-    uniform float uOverscrollY;
+-    uniform float viewportWidth; // target height in pixels
+-    uniform float viewportHeight; // target width in pixels
+-
+-    // uInterpolationStrength is the intensity of the interpolation.
+-    // if uInterpolationStrength is 0, then the stretch is constant for all the
+-    // uStretchAffectedDist. if uInterpolationStrength is 1, then stretch intensity
+-    // is interpolated based on the pixel position in the uStretchAffectedDist area;
+-    // The closer we are from the scroll anchor point, the more it stretches,
+-    // and the other way around.
+-    uniform float uInterpolationStrength;
+-
+-    float easeIn(float t, float d) {
+-        return t * d;
+-    }
+-
+-    float computeOverscrollStart(
+-        float inPos,
+-        float overscroll,
+-        float uStretchAffectedDist,
+-        float uInverseStretchAffectedDist,
+-        float distanceStretched,
+-        float interpolationStrength
+-    ) {
+-        float offsetPos = uStretchAffectedDist - inPos;
+-        float posBasedVariation = mix(
+-                1. ,easeIn(offsetPos, uInverseStretchAffectedDist), interpolationStrength);
+-        float stretchIntensity = overscroll * posBasedVariation;
+-        return distanceStretched - (offsetPos / (1. + stretchIntensity));
+-    }
+-
+-    float computeOverscrollEnd(
+-        float inPos,
+-        float overscroll,
+-        float reverseStretchDist,
+-        float uStretchAffectedDist,
+-        float uInverseStretchAffectedDist,
+-        float distanceStretched,
+-        float interpolationStrength,
+-        float viewportDimension
+-    ) {
+-        float offsetPos = inPos - reverseStretchDist;
+-        float posBasedVariation = mix(
+-                1. ,easeIn(offsetPos, uInverseStretchAffectedDist), interpolationStrength);
+-        float stretchIntensity = (-overscroll) * posBasedVariation;
+-        return viewportDimension - (distanceStretched - (offsetPos / (1. + stretchIntensity)));
+-    }
+-
+-    // Prefer usage of return values over out parameters as it enables
+-    // SKSL to properly inline method calls and works around potential GPU
+-    // driver issues on Wembly. See b/182566543 for details
+-    float computeOverscroll(
+-        float inPos,
+-        float overscroll,
+-        float uStretchAffectedDist,
+-        float uInverseStretchAffectedDist,
+-        float distanceStretched,
+-        float distanceDiff,
+-        float interpolationStrength,
+-        float viewportDimension
+-    ) {
+-      if (overscroll > 0) {
+-        if (inPos <= uStretchAffectedDist) {
+-            return computeOverscrollStart(
+-              inPos,
+-              overscroll,
+-              uStretchAffectedDist,
+-              uInverseStretchAffectedDist,
+-              distanceStretched,
+-              interpolationStrength
+-            );
+-        } else {
+-            return distanceDiff + inPos;
++    float computeStretch(float pos, vec4 stretch, vec2 denominator) {
++        float direction = stretch.x;
++        if (direction == 0.0) {
++            return pos;
+         }
+-      } else if (overscroll < 0) {
+-        float stretchAffectedDist = viewportDimension - uStretchAffectedDist;
+-        if (inPos >= stretchAffectedDist) {
+-            return computeOverscrollEnd(
+-              inPos,
+-              overscroll,
+-              stretchAffectedDist,
+-              uStretchAffectedDist,
+-              uInverseStretchAffectedDist,
+-              distanceStretched,
+-              interpolationStrength,
+-              viewportDimension
+-            );
+-        } else {
+-            return -distanceDiff + inPos;
++        float offset = (pos - stretch.y) * direction;
++        if (offset < 0.0) {
++            return pos - direction * stretch.z;
+         }
+-      } else {
+-        return inPos;
+-      }
++        float value = offset / (denominator.x + offset * denominator.y);
++        return stretch.w + direction * value;
+     }
+ 
+     vec4 main(vec2 coord) {
+-        float inU = coord.x;
+-        float inV = coord.y;
+-        float outU;
+-        float outV;
+-
+-        inU += uScrollX;
+-        inV += uScrollY;
+-        outU = computeOverscroll(
+-            inU,
+-            uOverscrollX,
+-            uStretchAffectedDistX,
+-            uInverseDistanceStretchedX,
+-            uDistanceStretchedX,
+-            uDistDiffX,
+-            uInterpolationStrength,
+-            viewportWidth
+-        );
+-        outV = computeOverscroll(
+-            inV,
+-            uOverscrollY,
+-            uStretchAffectedDistY,
+-            uInverseDistanceStretchedY,
+-            uDistanceStretchedY,
+-            uDistDiffY,
+-            uInterpolationStrength,
+-            viewportHeight
+-        );
+-        coord.x = outU;
+-        coord.y = outV;
++        coord.x = computeStretch(coord.x, uStretchX, uDenominatorX);
++        coord.y = computeStretch(coord.y, uStretchY, uDenominatorY);
+         return uContentTexture.eval(coord);
+     })");
+ 
+-static const float ZERO = 0.f;
+-static const float INTERPOLATION_STRENGTH_VALUE = 0.7f;
+-static const char CONTENT_TEXTURE[] = "uContentTexture";
++void setStretchUniforms(SkRuntimeShaderBuilder& builder, const char* stretchUniform,
++                        const char* denominatorUniform, float extent, float overscroll) {
++    const bool fromStart = overscroll > 0.0f;
++    const float direction = fromStart ? -1.0f : (overscroll < 0.0f ? 1.0f : 0.0f);
++    const float magnitude = std::abs(overscroll);
++    const float distance = extent / (1.0f + magnitude);
++    // The sign and edge select the same curve from either end of the viewport.
++    // The remaining fields describe its linear continuation and stretched origin.
++    const float stretch[] = {direction, fromStart ? extent : 0.0f, distance - extent,
++                             fromStart ? distance : extent - distance};
++    // Expand the denominator once per axis rather than for every fragment.
++    const float denominator[] = {1.0f + magnitude * (1.0f - kInterpolationStrength),
++                                 extent > 0.0f ? magnitude * kInterpolationStrength / extent
++                                               : 0.0f};
++    builder.uniform(stretchUniform).set(stretch, 4);
++    builder.uniform(denominatorUniform).set(denominator, 2);
++}
+ 
++} // namespace
++
+ sk_sp<SkShader> StretchEffect::getShader(float width, float height,
+                                          const sk_sp<SkImage>& snapshotImage,
+                                          const SkMatrix* matrix) const {
+@@ -195,40 +85,18 @@
+         return nullptr;
+     }
+ 
+-    float normOverScrollDistX = mStretchDirection.x();
+-    float normOverScrollDistY = mStretchDirection.y();
+-    float distanceStretchedX = width / (1 + abs(normOverScrollDistX));
+-    float distanceStretchedY = height / (1 + abs(normOverScrollDistY));
+-    float inverseDistanceStretchedX = 1.f / width;
+-    float inverseDistanceStretchedY = 1.f / height;
+-    float diffX = distanceStretchedX - width;
+-    float diffY = distanceStretchedY - height;
+-
+     if (mBuilder == nullptr) {
+         mBuilder = std::make_unique<SkRuntimeShaderBuilder>(getStretchEffect());
+     }
+ 
+-    mBuilder->child(CONTENT_TEXTURE) =
++    mBuilder->child(kContentTexture) =
+             snapshotImage->makeShader(SkTileMode::kClamp, SkTileMode::kClamp,
+                                       SkSamplingOptions(SkFilterMode::kLinear), matrix);
+-    mBuilder->uniform("uInterpolationStrength").set(&INTERPOLATION_STRENGTH_VALUE, 1);
+-    mBuilder->uniform("uStretchAffectedDistX").set(&width, 1);
+-    mBuilder->uniform("uStretchAffectedDistY").set(&height, 1);
+-    mBuilder->uniform("uDistanceStretchedX").set(&distanceStretchedX, 1);
+-    mBuilder->uniform("uDistanceStretchedY").set(&distanceStretchedY, 1);
+-    mBuilder->uniform("uInverseDistanceStretchedX").set(&inverseDistanceStretchedX, 1);
+-    mBuilder->uniform("uInverseDistanceStretchedY").set(&inverseDistanceStretchedY, 1);
+-    mBuilder->uniform("uDistDiffX").set(&diffX, 1);
+-    mBuilder->uniform("uDistDiffY").set(&diffY, 1);
+-    mBuilder->uniform("uOverscrollX").set(&normOverScrollDistX, 1);
+-    mBuilder->uniform("uOverscrollY").set(&normOverScrollDistY, 1);
+-    mBuilder->uniform("uScrollX").set(&ZERO, 1);
+-    mBuilder->uniform("uScrollY").set(&ZERO, 1);
+-    mBuilder->uniform("viewportWidth").set(&width, 1);
+-    mBuilder->uniform("viewportHeight").set(&height, 1);
++    setStretchUniforms(*mBuilder, "uStretchX", "uDenominatorX", width, mStretchDirection.x());
++    setStretchUniforms(*mBuilder, "uStretchY", "uDenominatorY", height, mStretchDirection.y());
+ 
+     auto result = mBuilder->makeShader();
+-    mBuilder->child(CONTENT_TEXTURE) = nullptr;
++    mBuilder->child(kContentTexture) = nullptr;
+     return result;
+ }
+ 
+-- 
+2.50.1
