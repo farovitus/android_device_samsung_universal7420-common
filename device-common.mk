@@ -104,10 +104,11 @@ PRODUCT_COPY_FILES += \
 	$(COMMON_PATH)/prebuilt/dt.img:dt.img
 
 # Task profiles: only the overrides of the system task_profiles.json.
-# SurfaceFlinger composes every frame on the GPU, so its main thread and
-# RenderEngine join the foreground cpuset (A53 and A57) instead of
-# system-background (A53 only). The system cgroups.json covers every
-# controller the 6.6 kernel has, so no vendor cgroups.json is shipped.
+# SurfaceFlinger still composes some frames on the GPU (when a layer fits
+# no DECON plane), so its main thread and RenderEngine join the foreground
+# cpuset (A53 and A57) instead of system-background (A53 only). The system
+# cgroups.json covers every controller our kernel has, so no vendor
+# cgroups.json is shipped.
 # The Pixel power HAL applies SCHED_QOS_* profiles to ADPF threads. On
 # Pixel they write /proc/vendor_sched, which our kernel lacks, so they
 # are defined here with no actions.
