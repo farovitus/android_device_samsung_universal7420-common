@@ -1,0 +1,100 @@
+From 83bbe77b9f269dab0386ce7cef8cb80eef95d0a6 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Tue, 24 Nov 2026 11:49:41 +0200
+Subject: [PATCH] SystemUI: keep the notification shade window shown while
+ collapsed
+
+Opening the shade took 42 ms for its first frame on my Galaxy S6
+(Exynos 7420, Lineage 24), and the opening animation started with a
+visible hitch. When the shade collapses, applyVisibility() sets the
+window root INVISIBLE. That destroys the window's surface and buffers,
+so every open re-shows the window: a relayout, three new 1440x2560
+buffers from the allocator (zeroed and cache-cleaned, about 25 ms of
+allocator CPU per open) and a synchronous first draw that the UI thread
+waits for.
+
+The root now stays VISIBLE while collapsed. applyNotTouchable() makes
+the window FLAG_NOT_TOUCHABLE with alpha 0 in that state, so
+SurfaceFlinger neither composes it nor counts it as an input occluder,
+and touches reach the app below. debug.nk.shade.keep=false restores
+the old behaviour; it is read at each visibility change.
+
+Measured on the phone, the same build switched at runtime, two runs
+per arm in ABBA order, three opens each (kernel 89c5484e):
+- first shade frame: 32, 59, 49, 32, 36, 41 ms -> 20, 20, 24, 17,
+  29, 23 ms (mean 42 -> 22 ms)
+- worst frame per open: mean 42 -> 36 ms
+- frames over 16.7 ms in the first 800 ms: 9.5 -> 7.5 per open
+- buffer allocations per open: 3 -> 0; allocator CPU 25 -> 0 ms
+- daily scenes (launcher, shade, recents, Settings), one run each:
+  cadence 95.4/95.9/92.0/92.3 -> 96.2/97.6/90.6/92.1 %, shade frames
+  over 33 ms 20 -> 12; current -586/-874/-616/-796 ->
+  -500/-742/-794/-757 mA, no consistent change
+- taps on the launcher reach apps, the status bar draws normally, and
+  dumpsys input no longer lists the shade window while collapsed
+
+Not measured: memory held by the kept buffers over a day (three
+1440x2560 RGBA buffers, about 44 MB of graphics memory), lock screen
+and bouncer transitions beyond normal use, and other devices.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ .../NotificationShadeWindowControllerImpl.java   | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
+index 25f8780..51b5f05 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
+@@ -35,6 +35,7 @@ import android.graphics.Region;
+ import android.os.Handler;
+ import android.os.IBinder;
+ import android.os.RemoteException;
++import android.os.SystemProperties;
+ import android.os.Trace;
+ import android.provider.Settings;
+ import android.util.Log;
+@@ -130,6 +131,8 @@ public class NotificationShadeWindowControllerImpl
+     private final Lazy<ShadeInteractor> mShadeInteractorLazy;
+     private final Lazy<CommunalSceneInteractor> mCommunalSceneInteractor;
+     private ViewGroup mWindowRootView;
++    /** Collapsed, but the window is kept shown: transparent and not touchable. */
++    private boolean mWindowKeptHidden;
+     private LayoutParams mLp;
+     private boolean mHasTopUi;
+     private float mScreenBrightnessDoze;
+@@ -586,8 +589,14 @@ public class NotificationShadeWindowControllerImpl
+             visible = true;
+             mLogger.d("Visibility forced to be true by communal");
+         }
++        // Hiding the window destroys its surface and buffers, so every open
++        // would re-show it, allocate new buffers and wait for a synchronous
++        // first draw. Keep it shown instead; applyNotTouchable() makes it
++        // transparent and not touchable while collapsed.
++        mWindowKeptHidden = !visible
++                && SystemProperties.getBoolean("debug.nk.shade.keep", true);
+         if (mWindowRootView != null) {
+-            if (visible) {
++            if (visible || mWindowKeptHidden) {
+                 mWindowRootView.setVisibility(View.VISIBLE);
+             } else {
+                 mWindowRootView.setVisibility(View.INVISIBLE);
+@@ -790,11 +799,14 @@ public class NotificationShadeWindowControllerImpl
+     }
+ 
+     private void applyNotTouchable(NotificationShadeWindowState state) {
+-        if (state.windowNotTouchable) {
++        if (state.windowNotTouchable || mWindowKeptHidden) {
+             mLpChanged.flags |= LayoutParams.FLAG_NOT_TOUCHABLE;
+         } else {
+             mLpChanged.flags &= ~LayoutParams.FLAG_NOT_TOUCHABLE;
+         }
++        // Alpha 0: SurfaceFlinger neither composes the kept window nor counts
++        // it as an input occluder.
++        mLpChanged.alpha = mWindowKeptHidden ? 0f : 1f;
+     }
+ 
+     @Override
+-- 
+2.54.0 (Apple Git-157)
+
