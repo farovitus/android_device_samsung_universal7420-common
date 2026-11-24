@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Mon, 23 Nov 2026 18:03:00 +0200
+Subject: [PATCH] Choreographer: start stuffing recovery from SurfaceFlinger's report
+
+With SurfaceFlinger's backlog report (frameworks/native 0002, opt-in
+through debug.sf.buffer_stuffing_recovery=1), an app's vsync carries
+numberQueuedBuffers > 0 when its window has had a stuffed queue on five
+consecutive presents. Until now Choreographer started buffer stuffing
+recovery only when the app itself blocked in dequeueBuffer, so an app
+whose queue stays full without blocking kept 44 ms of latency for the
+whole animation.
+
+The main looper now treats a fresh report (vsync less than one frame
+old, a frame scheduled) as the start of recovery, through the existing
+delay-one-frame path and its delay budget. Each run of reports is used
+once and the next needs three frame intervals, so the display retires
+the deferred frame first. The report stays local to the callback: it
+never sets the isStuffed flag of the dequeue-stall detector.
+
+On my S6 an isolated HWUI test app that triggered the same recovery
+from presentation feedback went from 44.14 to 27.32 ms from expected
+frame start to present, keeping its 16.82 ms cadence. Host replays of
+the recovery sequences (qr-fix/gen.py) passed, including a backlog that
+outlives the budget reset and a report during single-mode recovery.
+Not yet built or flashed: app, shade, video and power pacing with the
+candidate on and off are still owed. Record:
+kernel_out/bringup/framebreak/README.md, "Queue recovery on cumulative -36".
+---
+diff --git a/core/java/android/view/Choreographer.java b/core/java/android/view/Choreographer.java
+index fe9f7e7..c2c60da 100644
+--- a/core/java/android/view/Choreographer.java
++++ b/core/java/android/view/Choreographer.java
+@@ -246,6 +246,8 @@ public final class Choreographer {
+         // on dequeuing a buffer. When buffer stuffing recovery begins, this is reset
+         // since the scheduled frame delay reduces the number of queued buffers.
+         public AtomicBoolean isStuffed = new AtomicBoolean(false);
++        private boolean serverRecoveryRequested;
++        private long lastServerRecoveryNanos;
+ 
+         // Whether buffer stuffing recovery has begun. Recovery can only end
+         // when events are idle.
+@@ -277,6 +279,14 @@ public final class Choreographer {
+         public boolean maxDelayReached() {
+             return accumulatedDelayNanos >= MAX_BUFFER_STUFFING_DELAY_NS;
+         }
++
++        RecoveryAction delayFrame(boolean useServerReport, long frameTimeNanos) {
++            if (useServerReport) {
++                serverRecoveryRequested = true;
++                lastServerRecoveryNanos = frameTimeNanos;
++            }
++            return RecoveryAction.DELAY_FRAME;
++        }
+     }
+ 
+     private final BufferStuffingState mBufferStuffingState = new BufferStuffingState();
+@@ -990,13 +1000,30 @@ public final class Choreographer {
+     // Returns an enum for the recovery action that should be taken in doFrame().
+     BufferStuffingState.RecoveryAction updateBufferStuffingState(long frameTimeNanos,
+             DisplayEventReceiver.VsyncEventData vsyncEventData) {
++        final long frameIntervalNanos = vsyncEventData.frameInterval;
++        final boolean serverBacklog = vsyncEventData.numberQueuedBuffers > 0
++                && mLooper == Looper.getMainLooper() && frameIntervalNanos > 0
++                && System.nanoTime() - frameTimeNanos < frameIntervalNanos;
++        // Use each run of positive reports once, and give the display time to retire
++        // the deferred frame. Leave the report pending if recovery cannot delay a frame.
++        boolean useServerReport = false;
++        if (!serverBacklog) {
++            mBufferStuffingState.serverRecoveryRequested = false;
++        } else if (!mBufferStuffingState.serverRecoveryRequested
++                && frameTimeNanos - mBufferStuffingState.lastServerRecoveryNanos
++                        >= 3 * frameIntervalNanos) {
++            synchronized (mLock) {
++                useServerReport = mFrameScheduled;
++            }
++        }
++
+         // Multi-recovery allows the app to recover from stuffing multiple times within
+         // the same animation. Without multi-recovery, only 1 attempt at recovering from
+         // stuffing is attempted when it is first detected in an animation.
+         if (bufferStuffingMultiRecovery()) {
+             // Canned animations can recover from buffer stuffing whenever the
+             // client is blocked on dequeueBuffer.
+-            if (mBufferStuffingState.isStuffed.getAndSet(false)) {
++            if (mBufferStuffingState.isStuffed.getAndSet(false) || useServerReport) {
+                 // The start of recovery
+                 if (!mBufferStuffingState.isRecovering) {
+                     if (Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
+@@ -1012,7 +1039,7 @@ public final class Choreographer {
+                             "buffer stuffed - max recovery delay reached");
+                 } else {
+                     Trace.instant(Trace.TRACE_TAG_VIEW, "buffer stuffed");
+-                    return BufferStuffingState.RecoveryAction.DELAY_FRAME;
++                    return mBufferStuffingState.delayFrame(useServerReport, frameTimeNanos);
+                 }
+ 
+             // No recovery action needed when there is no buffer stuffing and
+@@ -1022,7 +1049,7 @@ public final class Choreographer {
+             }
+         } else {
+             if (!mBufferStuffingState.isRecovering) {
+-                if (!mBufferStuffingState.isStuffed.getAndSet(false)) {
++                if (!mBufferStuffingState.isStuffed.getAndSet(false) && !useServerReport) {
+                     return BufferStuffingState.RecoveryAction.NONE;
+                 }
+                 // Frame delay only occurs at the start of recovery to free a buffer.
+@@ -1032,7 +1059,7 @@ public final class Choreographer {
+                             Trace.TRACE_TAG_VIEW, "Buffer stuffing recovery", "Thread "
+                             + android.os.Process.myTid() + ", recover frame", 0);
+                 }
+-                return BufferStuffingState.RecoveryAction.DELAY_FRAME;
++                return mBufferStuffingState.delayFrame(useServerReport, frameTimeNanos);
+             }
+         }
+ 
+-- 
+2.50.1

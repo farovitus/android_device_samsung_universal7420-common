@@ -1,0 +1,439 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Mon, 23 Nov 2026 13:21:00 +0200
+Subject: [PATCH] surfaceflinger: report a stuffed queue to the app's vsync
+
+Android 15's buffer stuffing recovery starts only when an app blocks in
+dequeueBuffer. On my S6 Launcher, Settings and the shade often keep a
+full queue without blocking, so each frame presents 44 ms after its
+expected start instead of 27 ms until the animation ends.
+
+SurfaceFlinger now samples each presented layer's pending buffers after
+latching. When a layer that allows stuffing recovery was classified
+BufferStuffing on five consecutive presents, it sends the owning
+process's main-thread vsync the queue depth in the existing
+numberQueuedBuffers field. The report expires after one refresh and
+must match the owner's PID and UID; timing queries never carry it.
+Choreographer (frameworks/base 0003) starts recovery from it.
+
+It is off unless debug.sf.buffer_stuffing_recovery=1. With five
+confirmations 34 of 35 replayed reports in archived Launcher, Settings
+and shade traces matched frames that were still stuffed, then 55 of 55
+and 37 of 38 in further traces; two confirmations gave four false
+reports. The five add about 50 ms before recovery. An EventThread unit
+test covers PID/UID matching and expiry. Not yet built or run: the
+platform test, the build and the on-device comparison are owed. Record:
+kernel_out/bringup/framebreak/README.md, "Queue recovery on cumulative -36".
+---
+diff --git a/libs/gui/VsyncEventData.cpp b/libs/gui/VsyncEventData.cpp
+index 8e00c2f..83da065 100644
+--- a/libs/gui/VsyncEventData.cpp
++++ b/libs/gui/VsyncEventData.cpp
+@@ -44,6 +44,9 @@ status_t ParcelableVsyncEventData::readFromParcel(const Parcel* parcel) {
+         return BAD_VALUE;
+     }
+ 
++    // Backlog reports belong to dispatched vsyncs, not timing queries.
++    vsync.numberQueuedBuffers = 0;
++
+     SAFE_PARCEL(parcel->readInt64, &vsync.frameInterval);
+ 
+     uint32_t uintPreferredFrameTimelineIndex;
+diff --git a/services/surfaceflinger/Scheduler/EventThread.cpp b/services/surfaceflinger/Scheduler/EventThread.cpp
+index 5d51f76..8e14fe3 100644
+--- a/services/surfaceflinger/Scheduler/EventThread.cpp
++++ b/services/surfaceflinger/Scheduler/EventThread.cpp
+@@ -433,7 +433,7 @@ VsyncEventData EventThread::getLatestVsyncEventData(const sp<EventThreadConnecti
+     // way to get vsync data (instead of posting callbacks to Choreographer).
+     mCallback.resync(IEventThreadCallback::ResyncCaller::RequestNextVsync);
+ 
+-    VsyncEventData vsyncEventData;
++    VsyncEventData vsyncEventData{};
+     const Period frameInterval = mCallback.getVsyncPeriod(connection->mOwnerUid);
+     vsyncEventData.frameInterval = frameInterval.ns();
+     const auto [presentTime, deadline] = [&]() -> std::pair<nsecs_t, nsecs_t> {
+@@ -766,13 +766,30 @@ void EventThread::generateFrameTimeline(VsyncEventData& outVsyncEventData, nsecs
+     outVsyncEventData.frameTimelinesLength = currentIndex;
+ }
+ 
++void EventThread::setBufferStuffingSamples(BufferStuffingSamples samples, nsecs_t sampledAt) {
++    std::lock_guard<std::mutex> lock(mMutex);
++    mBufferStuffingSamples = std::move(samples);
++    mBufferStuffingSampleTime = sampledAt;
++}
++
+ void EventThread::dispatchEvent(const DisplayEventReceiver::Event& event,
+                                 const DisplayEventConsumers& consumers) {
++    const nsecs_t sampleAge = mBufferStuffingSamples.empty()
++            ? -1
++            : systemTime() - mBufferStuffingSampleTime;
+     for (const auto& consumer : consumers) {
+         DisplayEventReceiver::Event copy = event;
+         if (event.header.type == DisplayEventType::DISPLAY_EVENT_VSYNC) {
+             const Period frameInterval = mCallback.getVsyncPeriod(consumer->mOwnerUid);
+             copy.vsync.vsyncData.frameInterval = frameInterval.ns();
++            copy.vsync.vsyncData.numberQueuedBuffers = 0;
++            if (sampleAge >= 0 && sampleAge < frameInterval.ns()) {
++                const auto sample = mBufferStuffingSamples.find(consumer->mOwnerPid);
++                if (sample != mBufferStuffingSamples.end() &&
++                    sample->second.uid == consumer->mOwnerUid) {
++                    copy.vsync.vsyncData.numberQueuedBuffers = sample->second.queuedBuffers;
++                }
++            }
+             generateFrameTimeline(copy.vsync.vsyncData, frameInterval.ns(), copy.header.timestamp,
+                                   event.vsync.vsyncData.preferredExpectedPresentationTime(),
+                                   event.vsync.vsyncData.preferredDeadlineTimestamp());
+diff --git a/services/surfaceflinger/Scheduler/EventThread.h b/services/surfaceflinger/Scheduler/EventThread.h
+index 1dcd83a..6669f60 100644
+--- a/services/surfaceflinger/Scheduler/EventThread.h
++++ b/services/surfaceflinger/Scheduler/EventThread.h
+@@ -32,6 +32,7 @@
+ #include <mutex>
+ #include <optional>
+ #include <thread>
++#include <unordered_map>
+ #include <vector>
+ 
+ #include "DisplayHardware/DisplayMode.h"
+@@ -99,9 +100,17 @@ private:
+     std::vector<DisplayEventReceiver::Event> mPendingEvents;
+ };
+ 
++struct BufferStuffingSample {
++    uid_t uid;
++    uint32_t queuedBuffers;
++};
++
++using BufferStuffingSamples = std::unordered_map<pid_t, BufferStuffingSample>;
++
+ class EventThread {
+ public:
+     virtual ~EventThread();
++    virtual void setBufferStuffingSamples(BufferStuffingSamples, nsecs_t sampledAt) = 0;
+ 
+     virtual sp<EventThreadConnection> createEventConnection(
+             EventRegistrationFlags eventRegistration = {}) const = 0;
+@@ -168,6 +177,7 @@ public:
+                 scheduler::TokenManager*, IEventThreadCallback& callback,
+                 std::chrono::nanoseconds workDuration, std::chrono::nanoseconds readyDuration);
+     ~EventThread();
++    void setBufferStuffingSamples(BufferStuffingSamples, nsecs_t sampledAt) override;
+ 
+     sp<EventThreadConnection> createEventConnection(
+             EventRegistrationFlags eventRegistration = {}) const override;
+@@ -252,6 +262,8 @@ private:
+ 
+     std::vector<wp<EventThreadConnection>> mDisplayEventConnections GUARDED_BY(mMutex);
+     std::deque<DisplayEventReceiver::Event> mPendingEvents GUARDED_BY(mMutex);
++    BufferStuffingSamples mBufferStuffingSamples GUARDED_BY(mMutex);
++    nsecs_t mBufferStuffingSampleTime GUARDED_BY(mMutex) = 0;
+ 
+     // VSYNC state of connected display.
+     struct VSyncState {
+diff --git a/services/surfaceflinger/Scheduler/FrameTimeline.cpp b/services/surfaceflinger/Scheduler/FrameTimeline.cpp
+index 2302425..0c1d882 100644
+--- a/services/surfaceflinger/Scheduler/FrameTimeline.cpp
++++ b/services/surfaceflinger/Scheduler/FrameTimeline.cpp
+@@ -1417,16 +1417,17 @@ void FrameTimeline::setSfWakeUp(int64_t token, nsecs_t wakeUpTime, Fps refreshRa
+                                      displayState);
+ }
+ 
+-void FrameTimeline::setSfPresent(nsecs_t sfPresentTime,
+-                                 const std::shared_ptr<FenceTime>& presentFence,
+-                                 const std::shared_ptr<FenceTime>& gpuFence) {
++FrameTimeline::PresentedSurfaces FrameTimeline::setSfPresent(
++        nsecs_t sfPresentTime, const std::shared_ptr<FenceTime>& presentFence,
++        const std::shared_ptr<FenceTime>& gpuFence, bool reportPresentedSurfaces) {
+     SFTRACE_CALL();
+     std::scoped_lock lock(mMutex);
+     mCurrentDisplayFrame->setActualEndTime(sfPresentTime);
+     mCurrentDisplayFrame->setGpuFence(gpuFence);
+     mPendingPresentFences.emplace_back(std::make_pair(presentFence, mCurrentDisplayFrame));
+-    flushPendingPresentFences();
++    auto presentedSurfaces = flushPendingPresentFences(reportPresentedSurfaces);
+     finalizeCurrentDisplayFrame();
++    return presentedSurfaces;
+ }
+ 
+ void FrameTimeline::onCommitNotComposited() {
+@@ -2092,11 +2093,13 @@ std::optional<size_t> FrameTimeline::getFirstSignalFenceIndex() const {
+     return {};
+ }
+ 
+-void FrameTimeline::flushPendingPresentFences() {
++FrameTimeline::PresentedSurfaces FrameTimeline::flushPendingPresentFences(
++        bool reportPresentedSurfaces) {
+     const auto firstSignaledFence = getFirstSignalFenceIndex();
+     if (!firstSignaledFence.has_value()) {
+-        return;
++        return {};
+     }
++    PresentedSurfaces presentedSurfaces;
+ 
+     // Perfetto is using boottime clock to void drifts when the device goes
+     // to suspend.
+@@ -2136,10 +2139,14 @@ void FrameTimeline::flushPendingPresentFences() {
+                 displayFrame->trace(mSurfaceFlingerPid, monoBootOffset,
+                                     mPreviousPredictionPresentTime, mFilterFramesBeforeTraceStarts);
+         mPreviousActualPresentTime = signalTime;
++        if (reportPresentedSurfaces && signalTime != Fence::SIGNAL_TIME_INVALID) {
++            presentedSurfaces = PresentedSurfaces(displayFrame, &displayFrame->getSurfaceFrames());
++        }
+ 
+         mPendingPresentFences.erase(mPendingPresentFences.begin() + static_cast<int>(i));
+         --i;
+     }
++    return presentedSurfaces;
+ }
+ 
+ void FrameTimeline::finalizeCurrentDisplayFrame() {
+diff --git a/services/surfaceflinger/Scheduler/FrameTimeline.h b/services/surfaceflinger/Scheduler/FrameTimeline.h
+index f9442f6..19a3112 100644
+--- a/services/surfaceflinger/Scheduler/FrameTimeline.h
++++ b/services/surfaceflinger/Scheduler/FrameTimeline.h
+@@ -408,6 +408,9 @@ struct FrameTimelineDisplayState {
+  */
+ class FrameTimeline {
+ public:
++    using PresentedSurfaces =
++            std::shared_ptr<const std::vector<std::shared_ptr<SurfaceFrame>>>;
++
+     virtual ~FrameTimeline() = default;
+     virtual TokenManager* getTokenManager() = 0;
+ 
+@@ -434,9 +437,12 @@ public:
+     // Sets the sfPresentTime and finalizes the current DisplayFrame. Tracks the
+     // given present fence until it's signaled, and updates the present timestamps of all presented
+     // SurfaceFrames in that vsync. If a gpuFence was also provided, its tracked in the
+-    // corresponding DisplayFrame.
+-    virtual void setSfPresent(nsecs_t sfPresentTime, const std::shared_ptr<FenceTime>& presentFence,
+-                              const std::shared_ptr<FenceTime>& gpuFence) = 0;
++    // corresponding DisplayFrame. If requested, returns the surfaces in the latest newly
++    // signaled present. The returned pointer keeps that display frame alive.
++    virtual PresentedSurfaces setSfPresent(nsecs_t sfPresentTime,
++                                           const std::shared_ptr<FenceTime>& presentFence,
++                                           const std::shared_ptr<FenceTime>& gpuFence,
++                                           bool reportPresentedSurfaces = false) = 0;
+ 
+     // Tells FrameTimeline that a frame was committed but not composited. This is used to flush
+     // all the associated surface frames.
+@@ -636,8 +642,10 @@ public:
+     void addSurfaceFrame(std::shared_ptr<scheduler::SurfaceFrame> surfaceFrame) override;
+     void setSfWakeUp(int64_t token, nsecs_t wakeupTime, Fps refreshRate, Fps renderRate,
+                      FrameTimelineDisplayState displayState = {}) override;
+-    void setSfPresent(nsecs_t sfPresentTime, const std::shared_ptr<FenceTime>& presentFence,
+-                      const std::shared_ptr<FenceTime>& gpuFence = FenceTime::NO_FENCE) override;
++    PresentedSurfaces setSfPresent(
++            nsecs_t sfPresentTime, const std::shared_ptr<FenceTime>& presentFence,
++            const std::shared_ptr<FenceTime>& gpuFence = FenceTime::NO_FENCE,
++            bool reportPresentedSurfaces = false) override;
+     void onCommitNotComposited() override;
+     void parseArgs(const Vector<String16>& args, std::string& result) override;
+     void setMaxDisplayFrames(uint32_t size) override;
+@@ -662,7 +670,7 @@ private:
+     // Friend class for testing
+     friend class android::scheduler::FrameTimelineTest;
+ 
+-    void flushPendingPresentFences() REQUIRES(mMutex);
++    PresentedSurfaces flushPendingPresentFences(bool reportPresentedSurfaces) REQUIRES(mMutex);
+     std::optional<size_t> getFirstSignalFenceIndex() const REQUIRES(mMutex);
+     void finalizeCurrentDisplayFrame() REQUIRES(mMutex);
+     void dumpAll(std::string& result);
+diff --git a/services/surfaceflinger/Scheduler/Scheduler.cpp b/services/surfaceflinger/Scheduler/Scheduler.cpp
+index d53c93d..845c4a9 100644
+--- a/services/surfaceflinger/Scheduler/Scheduler.cpp
++++ b/services/surfaceflinger/Scheduler/Scheduler.cpp
+@@ -580,6 +580,12 @@ void Scheduler::onExpectedPresentTimePosted(TimePoint expectedPresentTime) {
+     }
+ }
+ 
++void Scheduler::setBufferStuffingSamples(BufferStuffingSamples samples, nsecs_t sampledAt) {
++    if (hasEventThreads()) {
++        mEventThread->setBufferStuffingSamples(std::move(samples), sampledAt);
++    }
++}
++
+ void Scheduler::createEventThread(TokenManager* tokenManager, std::chrono::nanoseconds workDuration,
+                                   std::chrono::nanoseconds readyDuration) {
+     mEventThread =
+diff --git a/services/surfaceflinger/Scheduler/Scheduler.h b/services/surfaceflinger/Scheduler/Scheduler.h
+index 47772a8..4de0b9b 100644
+--- a/services/surfaceflinger/Scheduler/Scheduler.h
++++ b/services/surfaceflinger/Scheduler/Scheduler.h
+@@ -140,6 +140,8 @@ public:
+         return std::move(future);
+     }
+ 
++    void setBufferStuffingSamples(BufferStuffingSamples, nsecs_t sampledAt);
++
+     void createEventThread(TokenManager*, std::chrono::nanoseconds workDuration,
+                            std::chrono::nanoseconds readyDuration);
+ 
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 9128394..b5a063d 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -3846,8 +3846,67 @@ void SurfaceFlinger::onCompositionPresented(PhysicalDisplayId pacesetterId,
+     // Set presentation information before calling Layer::releasePendingBuffer, such that jank
+     // information from previous' frame classification is already available when sending jank info
+     // to clients, so they get jank classification as early as possible.
+-    mFrameTimeline->setSfPresent(presentTime.ns(), pacesetterPresentFenceTime,
+-                                 pacesetterGpuCompositionDoneFenceTime);
++    static base::CachedProperty bufferStuffingRecovery{"debug.sf.buffer_stuffing_recovery"};
++    const bool reportBacklog = !strcmp(bufferStuffingRecovery.Get(), "1");
++    const auto presentedSurfaces =
++            mFrameTimeline->setSfPresent(presentTime.ns(), pacesetterPresentFenceTime,
++                                         pacesetterGpuCompositionDoneFenceTime, reportBacklog);
++
++    // Sample the queue after latching, when it excludes the buffer already picked for scanout.
++    // Require fresh evidence on consecutive presents before asking the app to defer a draw.
++    constexpr uint32_t kMinConsecutiveStuffedFrames = 5;
++    std::unordered_map<int32_t, BufferStuffingObservation> stuffedLayers;
++    BufferStuffingSamples samples;
++    if (presentedSurfaces) {
++        for (const auto& frame : *presentedSurfaces) {
++            const int32_t layerId = frame->getLayerId();
++            const auto* layer = mLayerLifecycleManager.getLayerFromId(layerId);
++            if (!layer || !(layer->flags & layer_state_t::eRecoverableFromBufferStuffing) ||
++                !layer->pendingBuffers || !frame->getIsBuffer() ||
++                frame->getPredictionState() != scheduler::PredictionState::Valid ||
++                !(frame->getJankType().value_or(JankType::None) & JankType::BufferStuffing)) {
++                continue;
++            }
++            const int32_t queuedBuffers = layer->pendingBuffers->load();
++            if (queuedBuffers < 1 || layer->ownerPid.val() <= 0) {
++                continue;
++            }
++            const nsecs_t actualPresent = frame->getActuals().presentTime;
++            const nsecs_t sampleAge = presentTime.ns() - actualPresent;
++            const nsecs_t framePeriod = frame->getRenderRate().getPeriodNsecs();
++            if (sampleAge < 0 || sampleAge >= framePeriod ||
++                actualPresent - frame->getPredictions().presentTime < framePeriod / 2) {
++                continue;
++            }
++            uint32_t consecutiveFrames = 1;
++            const auto previous = mBufferStuffedLayers.find(layerId);
++            if (previous != mBufferStuffedLayers.end()) {
++                const nsecs_t spacing = actualPresent - previous->second.presentTime;
++                if (spacing > 0 && spacing <= framePeriod + framePeriod / 2) {
++                    consecutiveFrames =
++                            std::min(kMinConsecutiveStuffedFrames,
++                                     previous->second.consecutiveFrames + 1);
++                }
++            }
++            stuffedLayers.insert_or_assign(
++                    layerId, BufferStuffingObservation{actualPresent, consecutiveFrames});
++            if (consecutiveFrames < kMinConsecutiveStuffedFrames) {
++                continue;
++            }
++            const auto depth = static_cast<uint32_t>(queuedBuffers);
++            const auto [sample, inserted] =
++                    samples.try_emplace(layer->ownerPid.val(),
++                                        BufferStuffingSample{layer->ownerUid.val(), depth});
++            if (!inserted && sample->second.uid == layer->ownerUid.val()) {
++                sample->second.queuedBuffers = std::max(sample->second.queuedBuffers, depth);
++            }
++        }
++    }
++    mBufferStuffedLayers.swap(stuffedLayers);
++    if (!samples.empty() || mPublishedBufferStuffingSamples) {
++        mPublishedBufferStuffingSamples = !samples.empty();
++        mScheduler->setBufferStuffingSamples(std::move(samples), presentTime.ns());
++    }
+ 
+     // We use the CompositionEngine::getLastFrameRefreshTimestamp() which might
+     // be sampled a little later than when we started doing work for this frame,
+diff --git a/services/surfaceflinger/SurfaceFlinger.h b/services/surfaceflinger/SurfaceFlinger.h
+index 9d8ef03..5e49120 100644
+--- a/services/surfaceflinger/SurfaceFlinger.h
++++ b/services/surfaceflinger/SurfaceFlinger.h
+@@ -1558,6 +1558,13 @@ private:
+     const std::shared_ptr<TimeStats> mTimeStats;
+     const std::unique_ptr<FrameTracer> mFrameTracer;
+     const std::unique_ptr<scheduler::FrameTimeline> mFrameTimeline;
++    struct BufferStuffingObservation {
++        nsecs_t presentTime;
++        uint32_t consecutiveFrames;
++    };
++    std::unordered_map<int32_t, BufferStuffingObservation> mBufferStuffedLayers
++            GUARDED_BY(kMainThreadContext);
++    bool mPublishedBufferStuffingSamples GUARDED_BY(kMainThreadContext) = false;
+ 
+     VsyncId mLastCommittedVsyncId;
+ 
+diff --git a/services/surfaceflinger/tests/unittests/mock/MockEventThread.h b/services/surfaceflinger/tests/unittests/mock/MockEventThread.h
+index afe4243..ceb4112 100644
+--- a/services/surfaceflinger/tests/unittests/mock/MockEventThread.h
++++ b/services/surfaceflinger/tests/unittests/mock/MockEventThread.h
+@@ -29,6 +29,7 @@ public:
+ 
+     MOCK_METHOD(sp<EventThreadConnection>, createEventConnection, (EventRegistrationFlags),
+                 (const, override));
++    MOCK_METHOD(void, setBufferStuffingSamples, (BufferStuffingSamples, nsecs_t), (override));
+     MOCK_METHOD(void, enableSyntheticVsync, (bool), (override));
+     MOCK_METHOD(void, omitVsyncDispatching, (bool), (override));
+     MOCK_METHOD(void, onHotplugReceived, (PhysicalDisplayId, bool), (override));
+diff --git a/services/surfaceflinger/tests/unittests/mock/MockFrameTimeline.h b/services/surfaceflinger/tests/unittests/mock/MockFrameTimeline.h
+index a6315ff..2432b46 100644
+--- a/services/surfaceflinger/tests/unittests/mock/MockFrameTimeline.h
++++ b/services/surfaceflinger/tests/unittests/mock/MockFrameTimeline.h
+@@ -33,8 +33,9 @@ public:
+     MOCK_METHOD(void, addSurfaceFrame, (std::shared_ptr<scheduler::SurfaceFrame>), (override));
+     MOCK_METHOD(void, setSfWakeUp,
+                 (int64_t, nsecs_t, Fps, Fps, scheduler::FrameTimelineDisplayState), (override));
+-    MOCK_METHOD(void, setSfPresent,
+-                (nsecs_t, const std::shared_ptr<FenceTime>&, const std::shared_ptr<FenceTime>&),
++    MOCK_METHOD(PresentedSurfaces, setSfPresent,
++                (nsecs_t, const std::shared_ptr<FenceTime>&, const std::shared_ptr<FenceTime>&,
++                 bool),
+                 (override));
+     MOCK_METHOD(float, computeFps, (const std::unordered_set<int32_t>&), (override));
+ };
+diff --git a/services/surfaceflinger/tests/unittests/EventThreadTest.cpp b/services/surfaceflinger/tests/unittests/EventThreadTest.cpp
+index c983b5b..8f772f3 100644
+--- a/services/surfaceflinger/tests/unittests/EventThreadTest.cpp
++++ b/services/surfaceflinger/tests/unittests/EventThreadTest.cpp
+@@ -631,6 +631,41 @@ TEST_F(EventThreadTest, setVsyncRateOnePostsAllEventsToThatConnection) {
+     expectOnExpectedPresentTimePosted(777);
+ }
+ 
++TEST_F(EventThreadTest, dispatchesOnlyFreshBufferStuffingReportsForTheOwningConnection) {
++    mVsyncPeriod = 500ms;
++    setupEventThread();
++    mThread->setVsyncRate(1, mConnection);
++    expectVSyncCallbackScheduleReceived(true);
++
++    const pid_t pid = getpid();
++    const struct {
++        pid_t ownerPid;
++        uid_t ownerUid;
++        nanos age;
++        uint32_t expectedDepth;
++    } cases[] = {
++            {pid, mConnectionUid, 0ms, 2},
++            {pid + 1, mConnectionUid, 0ms, 0},
++            {pid, mThrottledConnectionUid, 0ms, 0},
++            {pid, mConnectionUid, 1s, 0},
++    };
++
++    for (const auto& test : cases) {
++        const nsecs_t now = systemTime();
++        mThread->setBufferStuffingSamples({{test.ownerPid, {test.ownerUid, 2}}},
++                                          now - test.age.count());
++        onVSyncEvent(now, now + (2 * mVsyncPeriod).count(), now + mVsyncPeriod.count());
++
++        const auto args = mConnectionEventCallRecorder.waitForCall();
++        ASSERT_TRUE(args.has_value());
++        const auto& event = std::get<0>(*args);
++        ASSERT_EQ(DisplayEventType::DISPLAY_EVENT_VSYNC, event.header.type);
++        EXPECT_EQ(test.expectedDepth, event.vsync.vsyncData.numberQueuedBuffers)
++                << "Report PID " << test.ownerPid << ", UID " << test.ownerUid << ", age "
++                << test.age.count();
++    }
++}
++
+ TEST_F(EventThreadTest, setVsyncRateTwoPostsEveryOtherEventToThatConnection) {
+     setupEventThread();
+ 
+-- 
+2.50.1
