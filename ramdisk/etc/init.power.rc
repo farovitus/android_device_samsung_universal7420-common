@@ -19,6 +19,11 @@ on boot
     # frame and pin the A57 there at 10-20 % load.
     write /sys/devices/system/cpu/cpufreq/schedutil/down_hold_us 4000
 
+    # cpuidle: teo picks WFI over C2 when recent wakeups came sooner than
+    # C2's target residency; menu predicts from its correction factors and
+    # enters C2 more often under UI load. Pixel 6 sets teo the same way.
+    write /sys/devices/system/cpu/cpuidle/current_governor teo
+
     # Top-app utilisation clamp for the power HAL's touch and launch boosts.
     chown system system /dev/cpuctl/top-app/cpu.uclamp.min
     chmod 0664 /dev/cpuctl/top-app/cpu.uclamp.min
