@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Tue, 24 Nov 2026 18:00:00 +0200
+Subject: [PATCH] libgui: drain a standing buffer after a run of blocked
+ release waits
+
+Android 16 starts buffer stuffing recovery only when one wait for a
+buffer release lasts over half a frame. On my S6 UiBench keeps one
+extra buffer queued for the whole run: every dequeue blocks about
+1.2 ms, recovery never starts, and each frame presents 36 ms after its
+start instead of about 20 ms although it takes 14 ms to draw.
+
+The BLAST producer now counts blocked release waits that end less than
+25 ms apart. On the 20th in a row it reports the wait as 33.55 ms,
+once, so Choreographer runs its delay-one-frame recovery, and then
+needs 45 more such waits before it can report again. Waits and
+everything else are unchanged.
+
+Measured as the same logic patched into the v1 lib64 libgui.so on
+cumulative zip -47 (kernel 4b73deef), mounted over /system and the
+zygote restarted per arm:
+- UiBench: stuffed 980 -> 30 of 977 frames, present latency p50/p90
+  36/38 -> 21/22 ms, gfxinfo p90 14 -> 10 ms, 0 janky frames.
+- 30 s gesture traces (Settings flings, shade, launcher swipes, recents
+  card opens), ABBA: gaps over 25 ms per process 12/14/12 and 14/10/13
+  against stock 12/12/12 and 14/13/11; stuffed share Settings 31-33 %
+  against 41-46 %, launcher and SystemUI within stock spread.
+- A run length of 5 gave UiBench 12 stuffed frames but more gaps over
+  25 ms in gestures (15-17 against 10-12) and was rejected.
+In the binary the counter is per process; here it is per producer.
+Shipped in binary form in cumulative zip -48, where UiBench read 21
+of 977 stuffed at 20/22 ms. Not measured: current, 32-bit apps
+(lib/libgui.so stays stock), video and long daily use. Record: kernel_out/bringup/bufstuff-gate/README.md.
+---
+diff --git a/libs/gui/BLASTBufferQueue.cpp b/libs/gui/BLASTBufferQueue.cpp
+index 8000691..349de0e 100644
+--- a/libs/gui/BLASTBufferQueue.cpp
++++ b/libs/gui/BLASTBufferQueue.cpp
+@@ -1329,9 +1329,22 @@ public:
+         }
+ 
+         bbq->releaseBufferCallback(id, fence, maxAcquiredBufferCount);
+-        const nsecs_t durationNanos = std::chrono::duration_cast<std::chrono::nanoseconds>(
+-                                              std::chrono::steady_clock::now() - startTime)
+-                                              .count();
++        const auto endTime = std::chrono::steady_clock::now();
++        nsecs_t durationNanos =
++                std::chrono::duration_cast<std::chrono::nanoseconds>(endTime - startTime).count();
++        // A short wait on every frame means a standing extra buffer that the
++        // half-frame threshold below never sees. After a run of such waits,
++        // report a long one once so Choreographer drains the backlog.
++        if (endTime - mLastBlockedRelease < kBlockedRunGap) {
++            mBlockedRun++;
++        } else {
++            mBlockedRun = 1;
++        }
++        mLastBlockedRelease = endTime;
++        if (mBlockedRun >= kBlockedRunReport) {
++            mBlockedRun = kBlockedRunReport - kBlockedRunHoldoff;
++            durationNanos = std::max(durationNanos, kBlockedRunWait);
++        }
+         // Provide a callback for Choreographer to start buffer stuffing recovery when blocked
+         // on buffer release.
+         std::function<void(const nsecs_t)> callbackCopy = bbq->getWaitForBufferReleaseCallback();
+@@ -1341,8 +1354,17 @@ public:
+     }
+ 
+ private:
++    // Waits that end less than kBlockedRunGap apart belong to one run.
++    static constexpr std::chrono::nanoseconds kBlockedRunGap = std::chrono::milliseconds(25);
++    static constexpr int kBlockedRunReport = 20;
++    // Frames to wait after a report before the next one can count.
++    static constexpr int kBlockedRunHoldoff = 45;
++    static constexpr nsecs_t kBlockedRunWait = 33554432; // over 2 frames at 60 Hz
++
+     const wp<BLASTBufferQueue> mBLASTBufferQueue;
+     std::shared_ptr<BufferReleaseReader> mBufferReleaseReader;
++    mutable std::chrono::steady_clock::time_point mLastBlockedRelease;
++    mutable int mBlockedRun = 0;
+ };
+ 
+ // Similar to BufferQueue::createBufferQueue but creates an adapter specific bufferqueue producer.
+-- 
+2.47.0

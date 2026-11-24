@@ -42,3 +42,7 @@ each commit body says what is owed.
   from SurfaceFlinger's backlog report. Off by default; compare app,
   shade, video and power pacing with
   `setprop debug.sf.buffer_stuffing_recovery 1` and without.
+- `frameworks/native/0003`: libgui starts stuffing recovery after 20
+  blocked buffer-release waits in a row. Already on the phone in binary
+  form (cumulative zip -48); check UiBench stuffing and gesture pacing
+  on the built libgui, 32-bit apps included.
