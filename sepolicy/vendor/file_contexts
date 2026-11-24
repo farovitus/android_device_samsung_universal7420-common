@@ -121,10 +121,6 @@
 /sys/class/earsmart(/.*)?                        u:object_r:sysfs_earsmart:s0
 /sys/devices/virtual/earsmart(/.*)?              u:object_r:sysfs_earsmart:s0
 
-# Block/Storage
-/sys/devices/platform/soc@0/15570000\.ufs/host0/power(/.*)?                                       u:object_r:sysfs_mmc:s0
-/sys/devices/platform/soc@0/15570000\.ufs/host0/target0:0:0/0:0:0:0/block/sd[a-z]/queue(/.*)?   u:object_r:sysfs_io_sched_tuneable:s0
-
 # Bluetooth
 /sys/devices/bluetooth.[0-9]+/rfkill/rfkill0/state  u:object_r:sysfs_bluetooth_writable:s0
 /sys/devices/bluetooth.[0-9]+//rfkill/rfkill0/type   u:object_r:sysfs_bluetooth_writable:s0
