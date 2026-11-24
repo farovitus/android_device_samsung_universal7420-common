@@ -22,6 +22,8 @@ genfscon proc /sys/vm/min_free_kbytes           u:object_r:proc_vm:s0
 genfscon proc /sys/vm/swappiness                u:object_r:proc_vm:s0
 genfscon proc /sys/vm/vfs_cache_pressure        u:object_r:proc_vm:s0
 
+genfscon proc /sys/kernel/sched_energy_aware     u:object_r:proc_sched:s0
+
 genfscon proc /reset_reason                     u:object_r:proc_reset_reason:s0
 genfscon proc /simslot_count                    u:object_r:proc_simslot_count:s0
 
