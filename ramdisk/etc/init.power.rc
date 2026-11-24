@@ -27,6 +27,10 @@ on boot
     chown system system /sys/class/devfreq/14ac0000.gpu/min_freq
     chmod 0664 /sys/class/devfreq/14ac0000.gpu/min_freq
 
+    # UFS clock gating switch for the power HAL's touch and launch boosts.
+    chown system system /sys/devices/platform/15570000.ufs/clkgate_enable
+    chmod 0664 /sys/devices/platform/15570000.ufs/clkgate_enable
+
     # cpusets. The A53 cores are cpu0,5-7 and the A57 cores cpu1-4.
     chown system system /dev/cpuset/top-app/cpus
     chown system system /dev/cpuset/foreground/cpus

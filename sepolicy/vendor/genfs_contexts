@@ -90,6 +90,9 @@ genfscon sysfs /devices/virtual/bdi/254:0/read_ahead_kb     u:object_r:sysfs_blo
 genfscon sysfs /devices/platform/15570000.ufs/host0/target0:0:0/0:0:0:0/block/sda/queue u:object_r:sysfs_block:s0
 genfscon sysfs /devices/platform/15570000.ufs/host0/target0:0:0/0:0:0:0/block/sdb/queue u:object_r:sysfs_block:s0
 genfscon sysfs /devices/platform/15570000.ufs/host0/target0:0:0/0:0:0:0/block/sdc/queue u:object_r:sysfs_block:s0
+# UFS clock gating switch, which the power HAL turns off during
+# INTERACTION and LAUNCH (powerhint.json UfsClkGateEnable).
+genfscon sysfs /devices/platform/15570000.ufs/clkgate_enable u:object_r:sysfs_ufs_clkgate:s0
 
 # Modem
 genfscon sysfs /bus/platform/drivers/mif_sipc5              u:object_r:sysfs_modem:s0

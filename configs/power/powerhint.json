@@ -73,6 +73,15 @@
             "HoldFd": true
         },
         {
+            "Name": "UfsClkGateEnable",
+            "Path": "/sys/devices/platform/15570000.ufs/clkgate_enable",
+            "Values": [
+                "0",
+                "1"
+            ],
+            "ResetOnInit": true
+        },
+        {
             "Name": "TouchInhibit",
             "Path": "vendor.touch.inhibit",
             "Values": [
@@ -132,6 +141,12 @@
             "Value": "44"
         },
         {
+            "PowerHint": "INTERACTION",
+            "Node": "UfsClkGateEnable",
+            "Duration": 200,
+            "Value": "0"
+        },
+        {
             "PowerHint": "LAUNCH",
             "Node": "CPUBigClusterMinFreq",
             "Duration": 5000,
@@ -160,6 +175,12 @@
             "Node": "GPUMinFreq",
             "Duration": 5000,
             "Value": "544000000"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "UfsClkGateEnable",
+            "Duration": 5000,
+            "Value": "0"
         },
         {
             "PowerHint": "CAMERA_LAUNCH",

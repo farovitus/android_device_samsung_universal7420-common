@@ -22,6 +22,10 @@ allow hal_power_default{
 allow hal_power_default sysfs_devfreq:dir r_dir_perms;
 allow hal_power_default sysfs_devfreq:file rw_file_perms;
 
+# UFS clock gating switch
+# (/sys/devices/platform/15570000.ufs/clkgate_enable).
+allow hal_power_default sysfs_ufs_clkgate:file rw_file_perms;
+
 # Top-app utilisation clamp (/dev/cpuctl/top-app/cpu.uclamp.min).
 # Android 13 does not enable the cgroup_seclabel policy capability, so
 # cgroup v1 files cannot get their own genfscon type and the rule stays

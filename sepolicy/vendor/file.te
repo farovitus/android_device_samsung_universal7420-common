@@ -81,6 +81,7 @@ type sysfs_socinfo, sysfs_type, fs_type, mlstrustedobject;
 type sysfs_ssp, sysfs_type, fs_type, mlstrustedobject;
 type sysfs_v4l, sysfs_type, fs_type, mlstrustedobject;
 type sysfs_vmscan, fs_type, sysfs_type, mlstrustedobject;
+type sysfs_ufs_clkgate, fs_type, sysfs_type;
 type sysfs_usb_otg, fs_type, sysfs_type, mlstrustedobject;
 type sysfs_usb_supply, sysfs_type, fs_type, mlstrustedobject;
 type sysfs_earsmart, fs_type, sysfs_type, mlstrustedobject;
