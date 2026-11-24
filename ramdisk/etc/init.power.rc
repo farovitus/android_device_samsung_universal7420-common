@@ -24,6 +24,14 @@ on boot
     # enters C2 more often under UI load. Pixel 6 sets teo the same way.
     write /sys/devices/system/cpu/cpuidle/current_governor teo
 
+    # EAS off: the energy model has every A53 OPP cheaper per unit of
+    # capacity than any A57 OPP, so EAS reduces to "A53 if it fits" and
+    # packs short system threads (binder, android.anim) onto busy A53s.
+    # The frame work waiting on them stretches and the ADPF hints then
+    # raise the A57 clock. Capacity-aware placement without EAS keeps the
+    # same big.LITTLE fitness and measured lower current and wait time.
+    write /proc/sys/kernel/sched_energy_aware 0
+
     # Top-app utilisation clamp for the power HAL's touch and launch boosts.
     chown system system /dev/cpuctl/top-app/cpu.uclamp.min
     chmod 0664 /dev/cpuctl/top-app/cpu.uclamp.min
