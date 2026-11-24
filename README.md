@@ -24,3 +24,21 @@ m bacon
 directory per project under `patches/`); run it again after every
 `repo sync`. The kernel is the prebuilt 6.18 Image in `prebuilt/`, built
 outside the ROM; see `prebuilt/README`.
+
+Before a build, `prebuilt/` must hold the current kernel and its
+modules; see `prebuilt/README`.
+
+### Patches not yet in a built ROM
+
+These are committed and applied by `patches/apply.sh`, but no ROM has
+been built with them yet. Check each on the phone after the next build;
+each commit body says what is owed.
+
+- `frameworks/native/0001`: SurfaceFlinger's "PowerModeChange" jank
+  label after screen-on (labels only).
+- `frameworks/base/0002`: HWUI overscroll stretch shader (first-stretch
+  timing, battery).
+- `frameworks/native/0002` and `frameworks/base/0003`: queue recovery
+  from SurfaceFlinger's backlog report. Off by default; compare app,
+  shade, video and power pacing with
+  `setprop debug.sf.buffer_stuffing_recovery 1` and without.
