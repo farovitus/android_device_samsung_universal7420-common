@@ -56,31 +56,13 @@ genfscon sysfs /module/workqueue/parameters/power_efficient         u:object_r:s
 # DECON TE state, read by the KMS HWC to pick its vsync source
 genfscon sysfs /module/exynosdrm/parameters                        u:object_r:sysfs_graphics:s0
 
-# Hall
-genfscon sysfs /devices/certify_hall.29/input  u:object_r:sysfs_hall:s0
-genfscon sysfs /devices/hall.28/input          u:object_r:sysfs_hall:s0
-
 # Input booster
 genfscon sysfs /class/input_booster/level   u:object_r:sysfs_input:s0
 genfscon sysfs /class/input_booster/head    u:object_r:sysfs_input:s0
 genfscon sysfs /class/input_booster/tail    u:object_r:sysfs_input:s0
 
-# Input devices
-genfscon sysfs /devices/gpio_keys.30/input/input16                                u:object_r:sysfs_input:s0
-genfscon sysfs /devices/gpio_keys.30/input/input15                                u:object_r:sysfs_input:s0
-genfscon sysfs /devices/gpio_keys.31/input/input16                                u:object_r:sysfs_input:s0
-genfscon sysfs /devices/gpio_keys.31/input/input15                                u:object_r:sysfs_input:s0
-genfscon sysfs /devices/14e10000.hsi2c/i2c-4/4-0049/input                         u:object_r:sysfs_input:s0
-genfscon sysfs /devices/14e10000.hsi2c/i2c-7/7-0049/input                         u:object_r:sysfs_input:s0
-genfscon sysfs /devices/14e10000.hsi2c/i2c-6/6-0049/input                         u:object_r:sysfs_input:s0
-genfscon sysfs /devices/14e10000.hsi2c/i2c-5/5-0049/input                         u:object_r:sysfs_input:s0
-genfscon sysfs /devices/14d20000.spi/spi_master/spi0/spi0.0/arizona-extcon/input  u:object_r:sysfs_input:s0
-
 # ION
 genfscon sysfs /devices/virtual/misc/ion                    u:object_r:sysfs_ion:s0
-
-# LHD
-genfscon sysfs /devices/14870000.pinctrl/gpio/gpio148       u:object_r:sysfs_lhd:s0
 
 # MMC block device cache files
 genfscon sysfs /devices/virtual/bdi/254:0/read_ahead_kb     u:object_r:sysfs_block:s0
@@ -97,28 +79,6 @@ genfscon sysfs /devices/platform/15570000.ufs/clkgate_enable u:object_r:sysfs_uf
 # Modem
 genfscon sysfs /bus/platform/drivers/mif_sipc5              u:object_r:sysfs_modem:s0
 genfscon sysfs /devices/platform/soc@0/10f24000.mipi-lli/lli_control u:object_r:sysfs_mipi:s0
-genfscon sysfs /devices/10580000.pinctrl/gpio/gpio8         u:object_r:sysfs_modem:s0
-
-# PCIe
-genfscon sysfs /devices/15660000.pcie1                      u:object_r:sysfs_pcie:s0
-
-# Power supply devices
-genfscon sysfs /devices/battery.55/power_supply                              u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/battery.54/power_supply                              u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/battery.53/power_supply                              u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/battery.52/power_supply                              u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13650000.hsi2c/i2c-1/1-0066/max77833-charger         u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13650000.hsi2c/i2c-1/1-0066/max77833-fuelgauge       u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13650000.hsi2c/i2c-1/1-0066/max77843-charger         u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13650000.hsi2c/i2c-1/1-0066/max77843-fuelgauge       u:object_r:sysfs_batteryinfo:s0
-
-# Wireless charger
-genfscon sysfs /devices/13690000.hsi2c/i2c-7/7-0061/power_supply    u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13670000.hsi2c/i2c-5/5-006c/power_supply    u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13670000.hsi2c/i2c-4/4-006c/power_supply    u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/14e30000.hsi2c/i2c-8/8-0061/power_supply    u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13690000.hsi2c/i2c-8/8-0061/power_supply    u:object_r:sysfs_batteryinfo:s0
-genfscon sysfs /devices/13690000.hsi2c/i2c-6/6-0061/power_supply    u:object_r:sysfs_batteryinfo:s0
 
 genfscon sysfs /kernel/gpu                                          u:object_r:sysfs_power_writable:s0
 
@@ -133,13 +93,6 @@ genfscon sysfs /devices/virtual/net/rmnet6    u:object_r:sysfs_net:s0
 genfscon sysfs /devices/virtual/net/rmnet7    u:object_r:sysfs_net:s0
 
 # Touchkey
-genfscon sysfs /devices/14e70000.hsi2c/i2c-3/3-0020/input           u:object_r:sysfs_sec_touchkey:s0
-genfscon sysfs /devices/i2c.31/i2c-8/8-0010/input         u:object_r:sysfs_sec_touchkey:s0
-genfscon sysfs /devices/i2c.31/i2c-8/8-0020/input         u:object_r:sysfs_sec_touchkey:s0
-genfscon sysfs /devices/i2c.31/i2c-9/9-0010/input         u:object_r:sysfs_sec_touchkey:s0
-genfscon sysfs /devices/i2c.31/i2c-9/9-0020/input         u:object_r:sysfs_sec_touchkey:s0
-genfscon sysfs /devices/i2c.31/i2c-10/10-0010/input        u:object_r:sysfs_sec_touchkey:s0
-genfscon sysfs /devices/i2c.31/i2c-10/10-0020/input        u:object_r:sysfs_sec_touchkey:s0
 genfscon sysfs /devices/virtual/sec/sec_touchkey      u:object_r:sysfs_sec_touchkey:s0
 # 6.6: the touchkey controller is the only device on its i2c-gpio bus.
 genfscon sysfs /devices/platform/i2c-touchkey                  u:object_r:sysfs_sec_touchkey:s0
@@ -148,15 +101,8 @@ genfscon sysfs /devices/platform/i2c-touchkey                  u:object_r:sysfs_
 # including the input device's name and inhibited attributes.
 genfscon sysfs /devices/platform/soc@0/14e10000.i2c                 u:object_r:sysfs_stmfts:s0
 
-# USB lun device
-genfscon sysfs /devices/15400000.usb/15400000.dwc3/gadget/lun0      u:object_r:sysfs_android_usb:s0
-
 # USB
 genfscon sysfs /devices/virtual/android_usb/android0                u:object_r:sysfs_android_usb:s0
-
-# video4linux
-genfscon sysfs /devices/fimc_is_companion.38/video4linux            u:object_r:sysfs_v4l:s0
-genfscon sysfs /devices/fimc_is_companion.37/video4linux            u:object_r:sysfs_v4l:s0
 
 genfscon sysfs /kernel/mm/vmscan/mem_boost_mode                     u:object_r:sysfs_vmscan:s0
 
