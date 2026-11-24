@@ -354,4 +354,10 @@
          with it every Launcher and Recents frame, on the GPU. -->
     <item name="config_wallpaperMaxScale" format="float" type="dimen">1.0</item>
     <item name="config_wallpaperDimAmount" format="float" type="dimen">0.0</item>
+
+    <!-- Square app windows. The panel has square corners, and
+         CompositionEngine sends every layer with rounded corners to the GPU
+         (OutputLayer::isClientCompositionForced), so the icon-to-window
+         launch animation's corner clip kept the opening app off DECON. -->
+    <bool name="config_supportsRoundedCornersOnWindows">false</bool>
 </resources>
