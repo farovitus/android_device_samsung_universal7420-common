@@ -1,0 +1,66 @@
+From 8f092af4be684eade38e6512d104baee7614009b Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Mon, 16 Nov 2026 11:15:07 +0200
+Subject: [PATCH] surfaceflinger: clear the power mode jank flag on a
+ composited frame
+
+SurfaceFlinger labels janky frames "PowerModeChange in progress" while
+mPowerModeChangeInProgress is set. commit() cleared the flag only on a
+frame that started with mMustComposite, and only when no setPowerMode
+call was in flight: while mPowerModeInProgressCount > 0 the || skipped
+the exchange, yet mMustComposite was already consumed. The power-on
+finalizer sets the flag and schedules that composite while the binder
+thread still holds the count, so the composite can run first. After
+that only transaction-driven frames follow, and they never clear the
+flag.
+
+On my S6 every janky SurfaceFlinger frame at an app launch about 7 s
+after screen-on carried this label (5 of 5 traced launches that had
+one), with no setPowerMode call in the log. The label hid the real
+class: in one run SurfaceFlinger finished on time and the present came
+one vsync late, which FrameTimeline would have called Display HAL.
+
+I read the flag without clearing it when labelling the frame, and clear
+it once a frame composites, whatever started that frame. A change still
+in flight keeps labelling frames through the count, and its finalizer
+sets the flag again when it completes.
+
+This changes only FrameTimeline and TimeStats jank labels, not what is
+shown or when. Not yet built; the ordering race is read from the code,
+not traced.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ services/surfaceflinger/SurfaceFlinger.cpp | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 9128394..8471c66 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -3128,9 +3128,10 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
+     // Composite if transactions were committed, or if requested by HWC.
+     bool mustComposite = mMustComposite.exchange(false);
+     {
+-        const bool powerModeChangeInProgress = mPowerModeInProgressCount > 0 ||
+-                (mustComposite ? mPowerModeChangeInProgress.exchange(false)
+-                               : mPowerModeChangeInProgress.load());
++        // Label this frame if a power mode change is running, or finished after the last
++        // composited frame. The flag is cleared below once a frame composites.
++        const bool powerModeChangeInProgress =
++                mPowerModeInProgressCount > 0 || mPowerModeChangeInProgress.load();
+         scheduler::FrameTimelineDisplayState displayState = {
+                 .poweredOn = FTL_FAKE_GUARD(mStateLock, getDisplayDeviceLocked(pacesetterId))
+                                      ->getPowerMode() == hal::PowerMode::ON,
+@@ -3160,6 +3161,11 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
+                     ->getTracker()
+                     .onFrameBegin(pacesetterFrameTargetPtr->expectedPresentTime(),
+                                   pacesetterFrameTargetPtr->lastSignaledFrameTime());
++
++            // This frame shows the new power mode, so later janks are not the change's. A
++            // change still in flight keeps labelling frames through mPowerModeInProgressCount,
++            // and its finalizer sets the flag again when it completes.
++            mPowerModeChangeInProgress = false;
+         }
+         if (transactionFlushNeeded()) {
+             setTransactionFlags(eTransactionFlushNeeded);
