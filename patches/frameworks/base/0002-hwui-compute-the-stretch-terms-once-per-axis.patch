@@ -18,9 +18,21 @@ A Panfrost GLES readback on cumulative zip -29 compared 98 renders over
 QHD and FHD coordinate ranges, both axes, both directions and zero
 stretch: all 3,612,672 RGBA channel values matched the stock shader. A
 50,000-case float32 check found at most 0.00098 px of coordinate
-difference. Not yet built into HWUI: the integrated build, the first
-stretch's timing and battery draw are unverified. Record:
-kernel_out/bringup/framebreak/README.md, "Overscroll shader arithmetic".
+difference. Record: kernel_out/bringup/framebreak/README.md, "Overscroll
+shader arithmetic".
+
+Measured on cumulative zip -56 (kernel 78de7427) with the same change
+built as a binary patch of v1's lib64 libhwui (cumulative zip -57,
+kernel_out/bringup/gfx-fixes/hwui). The patched shader's readback again
+matched stock in all 98 renders (max delta 0); one stretch draw took
+5.1-5.2 ms of GPU against 11.7-11.9 ms. ABBA on 9 s flings of Settings
+> All apps, frames that render the stretch layer: GPU per frame 7.28 and
+7.45 ms patched against 12.98 and 13.01 ms stock, largest job 4.3 vs
+10.2 ms (206-221 frames per arm). Frames without the stretch stay at
+4.3-4.6 ms. gfxinfo frame time p50 14-15 vs 21 ms, GPU p90 12 vs 19 ms.
+Janky frames stay about 20 % in every arm: those are Compose work on
+the UI thread, which this does not touch. Not measured: battery current,
+the 32-bit libhwui (stays stock).
 ---
 --- a/libs/hwui/effects/StretchEffect.cpp
 +++ b/libs/hwui/effects/StretchEffect.cpp
