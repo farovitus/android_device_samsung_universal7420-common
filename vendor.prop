@@ -56,3 +56,10 @@ ro.soc.model=Exynos 7420
 
 # WiFi
 wifi.direct.interface=p2p-dev-wlan0
+
+# Power HAL INTERACTION window: hold the touch boost for the gesture, at
+# least 500 ms, with no extra tail. Pixel's 1400 ms minimum plus 650 ms
+# offset assume a display idle node, which this panel does not have, so
+# every boost ran its full length.
+vendor.powerhal.interaction.min=500
+vendor.powerhal.interaction.offset=0
