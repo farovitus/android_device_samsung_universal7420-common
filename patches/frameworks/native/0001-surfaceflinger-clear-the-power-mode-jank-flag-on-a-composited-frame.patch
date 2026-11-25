@@ -26,8 +26,16 @@ in flight keeps labelling frames through the count, and its finalizer
 sets the flag again when it completes.
 
 This changes only FrameTimeline and TimeStats jank labels, not what is
-shown or when. Not yet built; the ordering race is read from the code,
-not traced.
+shown or when. The ordering race is read from the code, not traced.
+
+Measured on cumulative zip -56 (kernel 78de7427) with the same change
+built as a binary patch of v1's surfaceflinger (cumulative zip -57,
+kernel_out/bringup/gfx-fixes/sf), same 30 s gesture pass per arm under
+a FrameTimeline trace: stock had 6 SurfaceFlinger and 6 app frames
+labelled PowerModeChange in progress with no setPowerMode call; patched
+had none, and the real class showed instead (Display HAL: 5
+SurfaceFlinger, 5 app frames). Buffer Stuffing 317 vs 319, so frame
+pacing is unchanged. Not measured: battery current.
 
 Signed-off-by: FAROVITUS <farovitus@gmail.com>
 ---
