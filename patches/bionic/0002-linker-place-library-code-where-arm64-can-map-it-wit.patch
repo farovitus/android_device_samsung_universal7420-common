@@ -1,0 +1,97 @@
+From 0e127e93c3e0dbdc3f263c00ec94fac89f4b3111 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Thu, 26 Nov 2026 17:20:36 +0200
+Subject: [PATCH] linker: place library code where arm64 can map it with
+ contiguous PTEs
+
+With 4KiB pages the kernel reads executable file mappings into 64KiB
+folios (exec_folio_order), and arm64 folds a 64KiB folio into one
+contiguous TLB entry when the 16 PTEs map it at a 64KiB-aligned virtual
+address. The page cache aligns a folio to its file offset, so that only
+happens where the code's virtual address and file offset agree modulo
+64KiB. The loader picks each library's start at a random 4KiB boundary,
+so on my phone (Exynos 7420, Cortex-A57 + A53, kernel 6.18) nearly no
+code is mapped that way: SystemUI's 12k resident odex pages are all in
+64KiB folios and none is contiguous-mapped, likewise libgallium,
+libandroid_runtime, libc++ and the rest; only libraries that landed
+congruent by chance (libart, libhwui) are.
+
+When pages are 4KiB and no PMD alignment applies, pick a 64KiB-aligned
+start and shift it by the largest executable segment's
+(min_vaddr + p_offset - p_vaddr) mod 64KiB, so that segment's address
+and offset agree.
+
+Measured on the phone by restarting SystemUI until its odex landed
+congruent by chance (the effect this change makes certain), 3 shade
+pull/collapse cycles per run: UI thread L1 iTLB refills 8.4 and 8.5 per
+1000 instructions misaligned, 5.8 and 5.7 congruent (-33 %); cycles per
+instruction 4.66 and 4.75 against 4.40 and 4.63. A native branch-chain
+test over 2 MiB of code on the A57: iTLB refills 1.0 -> 0 per page,
+39.7 -> 29.8 cycles per page; A53 about 4 % faster.
+
+Cost: the random start inside the 256KiB reservation window moves in
+64KiB steps instead of 4KiB ones (about 6 -> 2 bits for that part of
+library ASLR); the kernel's mmap randomisation is unchanged.
+
+Not built yet: this needs the platform build, so it is untested as
+code. Frame times and current not measured.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ linker/linker_phdr.cpp | 29 +++++++++++++++++++++++++++--
+ 1 file changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/linker/linker_phdr.cpp b/linker/linker_phdr.cpp
+index cb3203d..487a41c 100644
+--- a/linker/linker_phdr.cpp
++++ b/linker/linker_phdr.cpp
+@@ -161,6 +161,8 @@ static const size_t kPageSize = page_size();
+  *   PMD size = Num entries in a PT * page_size
+  */
+ static const size_t kPmdSize = (kPageSize / sizeof(uint64_t)) * kPageSize;
++// The span arm64 maps with one contiguous TLB entry for 4KiB pages.
++static const size_t kContPteSize = 64 * 1024;
+ 
+ ElfReader::ElfReader()
+     : did_read_(false), did_load_(false), fd_(-1), file_offset_(0), file_size_(0), phdr_num_(0),
+@@ -694,12 +696,35 @@ bool ElfReader::ReserveAddressSpace(address_space_params* address_space) {
+       // bits available for ASLR for no benefit.
+       start_alignment = max_align_ == kPmdSize ? kPmdSize : page_size();
+     }
+-    start = ReserveWithAlignmentPadding(load_size_, kLibraryAlignment, start_alignment, &gap_start_,
+-                                        &gap_size_);
++    // With 4KiB pages, the kernel reads executable file mappings into 64KiB
++    // folios, and arm64 maps a whole folio with one contiguous TLB entry, but
++    // only where the virtual address and the file offset agree modulo 64KiB.
++    // Shift the start so the largest executable segment lands that way.
++    size_t code_offset = 0;
++    if (page_size() == 4096 && start_alignment == page_size() && !should_use_16kib_app_compat_) {
++      const ElfW(Phdr)* code = nullptr;
++      for (size_t i = 0; i < phdr_num_; ++i) {
++        const ElfW(Phdr)* phdr = &phdr_table_[i];
++        if (phdr->p_type == PT_LOAD && (phdr->p_flags & PF_X) &&
++            (code == nullptr || phdr->p_memsz > code->p_memsz)) {
++          code = phdr;
++        }
++      }
++      if (code != nullptr && code->p_memsz >= kContPteSize) {
++        start_alignment = kContPteSize;
++        code_offset = (min_vaddr + code->p_offset - code->p_vaddr) & (kContPteSize - 1);
++      }
++    }
++    start = ReserveWithAlignmentPadding(load_size_ + code_offset, kLibraryAlignment,
++                                        start_alignment, &gap_start_, &gap_size_);
+     if (start == nullptr) {
+       DL_ERR("couldn't reserve %zd bytes of address space for \"%s\"", load_size_, name_.c_str());
+       return false;
+     }
++    if (code_offset != 0) {
++      munmap(start, code_offset);
++      start = reinterpret_cast<uint8_t*>(start) + code_offset;
++    }
+   } else {
+     start = address_space->start_addr;
+     gap_start_ = nullptr;
+-- 
+2.54.0 (Apple Git-157)
+
