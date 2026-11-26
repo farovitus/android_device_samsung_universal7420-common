@@ -1,0 +1,83 @@
+From a8448e8da5e44e89862d21c9bd8179b26d57d245 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Thu, 26 Nov 2026 15:07:19 +0200
+Subject: [PATCH] SystemUI: keep the home status bar shown under the expanded
+ shade
+
+On my Galaxy S6 (Exynos 7420, Lineage 24) a few shade pulls and
+collapses still had UI-thread frames of 17-28 ms. The largest part of
+each was postAndWait: the shade's UI thread waiting on the RenderThread
+it shares with the status bar window. StatusBarVisibilityInteractor
+hides the home status bar once the shade passes 40 % expansion
+(b/394257529, so the status bar does not draw while it cannot be seen),
+and shows it again as the shade closes. Hiding and showing are status
+bar draws themselves, about 190 ms into every pull and every collapse,
+and they queue on the RenderThread behind the shade's own 10-13 ms
+frames.
+
+The threshold is now past 1.0, so the status bar stays shown under the
+shade and draws only when its content changes. The shade's header and
+background cover it: screenshots mid-pull and fully open show one
+clock and one set of icons. debug.nk.sb.shadehide=true restores the
+upstream 0.4 threshold; it is read once when SystemUI starts.
+
+Measured on the phone with the same build switched by the prop and
+SystemUI restarted per arm, 8 runs (4 per arm) of 4 pull/collapse
+cycles, gestures 2-8 of each run (the first gesture after a restart
+carries an 18-draw burst in both arms):
+- status bar draws per run: 13, 10, 11, 15 -> 4, 4, 5, 4
+- in runs where the shade's GPU frames were light (GPU p90 7-8 ms):
+  UI frames over 16.6 ms 4, 3, 3 -> 0, 2; postAndWait over 3 ms
+  3, 4, 4 -> 1, 0; postAndWait total 161-173 -> 139-141 ms
+- in runs where they were heavier (GPU p90 11-13 ms, both arms): UI
+  frames over 16.6 ms 4 -> 5, 6; the remaining waits there are the
+  shade's own previous frame waiting for the GPU, not the status bar
+
+Not measured: current, lock screen and heads-up transitions beyond a
+quick look, and other devices. What makes some runs' shade GPU frames
+heavier is still open.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ .../domain/interactor/StatusBarVisibilityInteractor.kt | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt
+index 396476c..aa37269 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/domain/interactor/StatusBarVisibilityInteractor.kt
+@@ -16,6 +16,7 @@
+ 
+ package com.android.systemui.statusbar.pipeline.shared.domain.interactor
+ 
++import android.os.SystemProperties
+ import com.android.app.tracing.FlowTracing.traceEach
+ import com.android.app.tracing.TrackGroupUtils
+ import com.android.systemui.dagger.qualifiers.Background
+@@ -100,8 +101,11 @@ constructor(
+         // Keep the status bar visible while the shade is just starting to open or while a HUN is
+         // being dragged on (b/412820391), but otherwise hide it so that the status bar doesn't draw
+         // while it can't be seen. See b/394257529#comment24.
++        // Hiding and showing it are status bar draws themselves, made mid-gesture on the
++        // RenderThread the shade shares, so by default it stays shown under the shade.
++        // debug.nk.sb.shadehide=true restores the upstream threshold.
+         shadeInteractor.anyExpansion
+-            .map { it >= 0.4 }
++            .map { it >= SHADE_HIDE_THRESHOLD }
+             .distinctUntilChanged()
+             .logDiffsForTable(
+                 tableLogBuffer = tableLogger,
+@@ -273,6 +277,10 @@ constructor(
+             )
+ 
+     private companion object {
++        /** Past 1.0, so the shade never hides the status bar unless the prop asks for it. */
++        private val SHADE_HIDE_THRESHOLD =
++            if (SystemProperties.getBoolean("debug.nk.sb.shadehide", false)) 0.4 else 2.0
++
+         private const val COL_ALLOWED_BY_SCENE = "allowedByScene"
+         const val COL_ALLOWED_LEGACY = "allowedLegacy"
+         const val COL_GONE_TO_DREAM = "Gone->Dreaming"
+-- 
+2.54.0 (Apple Git-157)
+
