@@ -1,0 +1,148 @@
+From b71318a24e173b3a4f95d1251eabd7dd0b86e53f Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Thu, 26 Nov 2026 11:35:15 +0200
+Subject: [PATCH] Launcher3: open apps in 250 ms instead of 500
+
+Opening an app from Home ran a 500 ms window animation, and from
+Recents 336 ms. The app is usually drawn long before that: on zeroflte
+(Exynos 7420) a hot launch shows its first frame 104-141 ms after the
+tap, but the app could not be used until the animation ended at
+606-638 ms. The animation, not the app, set the launch time.
+
+Run the app-open animation in 250 ms (APP_LAUNCH_DURATION) and the
+recents launch in 250 ms (RECENTS_LAUNCH_DURATION), with the launcher
+content fade and shrink behind the app halved to match (108 and
+175 ms). The window alpha, navigation bar fades and widget crossfade
+keep their 500 ms layout through APP_LAUNCH_TIMING_BASE, so they scale
+with the shorter animation. The status bar transition starts 34 ms in
+(duration - 216). Closing, the Home gesture and split launch are
+unchanged.
+
+Measured on zeroflte (Lineage 24 cumulative zip -67, binary equivalent
+bind-mounted, arms X1 L1 L2 X2, Messaging and Phone launched twice per
+arm from the hotseat, perfetto frametimeline):
+
+  launch to last launcher-drawn frame   stock 500    patched 250
+  hot (app drawn at 104-141 ms)         606-638 ms   335-386 ms
+  warm (app drawn at 370-559 ms)        639-664 ms   383-420 ms
+  janky launcher frames per launch      about 4      about 3
+
+On warm launches the app's first frame (431-559 ms) now sets the end
+instead of the animation. App start times did not change.
+
+Not measured: the recents-to-app launch (same change, not exercised in
+the A/B; on zip -68 it opens the app with no crash, untimed), widget
+launches, current.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ .../launcher3/QuickstepTransitionManager.java | 31 +++++++++++--------
+ 1 file changed, 18 insertions(+), 13 deletions(-)
+
+diff --git a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
+index 4fe7c2c..aa92a8e 100644
+--- a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
++++ b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
+@@ -203,7 +203,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+      */
+     public static final int STATUS_BAR_TRANSITION_PRE_DELAY = 96;
+ 
+-    public static final long APP_LAUNCH_DURATION = 500;
++    // App open runs in 250 ms (AOSP 500). The app is usually drawn within
++    // 100-200 ms of the tap, and the longer animation only delayed the moment
++    // it could be used. The sub-animation timings below keep the 500 ms
++    // layout and are scaled to the duration through APP_LAUNCH_TIMING_BASE.
++    public static final long APP_LAUNCH_DURATION = 250;
++    private static final long APP_LAUNCH_TIMING_BASE = 500;
+ 
+     private static final long APP_LAUNCH_ALPHA_DURATION = 50;
+     private static final long APP_LAUNCH_ALPHA_START_DELAY = 25;
+@@ -211,19 +216,19 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+     public static final int ANIMATION_NAV_FADE_IN_DURATION = 266;
+     public static final int ANIMATION_NAV_FADE_OUT_DURATION = 133;
+     public static final long ANIMATION_DELAY_NAV_FADE_IN =
+-            APP_LAUNCH_DURATION - ANIMATION_NAV_FADE_IN_DURATION;
++            APP_LAUNCH_TIMING_BASE - ANIMATION_NAV_FADE_IN_DURATION;
+     public static final Interpolator NAV_FADE_IN_INTERPOLATOR =
+             new PathInterpolator(0f, 0f, 0f, 1f);
+     public static final Interpolator NAV_FADE_OUT_INTERPOLATOR =
+             new PathInterpolator(0.2f, 0f, 1f, 1f);
+ 
+-    public static final int RECENTS_LAUNCH_DURATION = 336;
++    public static final int RECENTS_LAUNCH_DURATION = 250;
+     private static final int LAUNCHER_RESUME_START_DELAY = 100;
+     private static final int CLOSING_TRANSITION_DURATION_MS = 250;
+     public static final int SPLIT_LAUNCH_DURATION = 370;
+     public static final int SPLIT_DIVIDER_ANIM_DURATION = 100;
+ 
+-    public static final int CONTENT_ALPHA_DURATION = 217;
++    public static final int CONTENT_ALPHA_DURATION = 108;
+     public static final int TRANSIENT_TASKBAR_TRANSITION_DURATION = 417;
+     public static final int PINNED_TASKBAR_TRANSITION_DURATION = 600;
+     public static final int TASKBAR_TO_APP_DURATION = 600;
+@@ -231,7 +236,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+     // is solved.
+     private static final int TASKBAR_TO_HOME_DURATION_FAST = 300;
+     private static final int TASKBAR_TO_HOME_DURATION_SLOW = 1000;
+-    protected static final int CONTENT_SCALE_DURATION = 350;
++    protected static final int CONTENT_SCALE_DURATION = 175;
+ 
+     // Cross-fade duration between App Widget and App when launching from widget.
+     private static final int WIDGET_CROSSFADE_DURATION_MILLIS = 125;
+@@ -969,7 +974,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+                     prop.finalAppIconScale);
+             FloatProp mIconAlpha = new FloatProp(prop.iconAlphaStart, 0f,
+                     clampToDuration(LINEAR, APP_LAUNCH_ALPHA_START_DELAY, APP_LAUNCH_ALPHA_DURATION,
+-                            APP_LAUNCH_DURATION));
++                            APP_LAUNCH_TIMING_BASE));
+ 
+             FloatProp mWindowRadius =
+                     new FloatProp(initialWindowRadius, getWindowCornerRadius(mLauncher));
+@@ -982,10 +987,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+ 
+             FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
+                     NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
+-                    APP_LAUNCH_DURATION));
++                    APP_LAUNCH_TIMING_BASE));
+             FloatProp mNavFadeIn = new FloatProp(0f, 1f, clampToDuration(
+                     NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
+-                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
++                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_TIMING_BASE));
+ 
+             FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius, DECELERATE_1_5);
+             FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha, DECELERATE_1_5);
+@@ -1226,15 +1231,15 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+         appAnimator.addUpdateListener(new MultiValueUpdateListener(mOpeningInterpolator) {
+             float mAppWindowScale = 1;
+             final FloatProp mWidgetForegroundAlpha = new FloatProp(1, 0, clampToDuration(
+-                    LINEAR, 0, WIDGET_CROSSFADE_DURATION_MILLIS / 2, APP_LAUNCH_DURATION));
++                    LINEAR, 0, WIDGET_CROSSFADE_DURATION_MILLIS / 2, APP_LAUNCH_TIMING_BASE));
+ 
+             final FloatProp mWidgetFallbackBackgroundAlpha = new FloatProp(0, 1,
+-                    clampToDuration(LINEAR, 0, 75, APP_LAUNCH_DURATION));
++                    clampToDuration(LINEAR, 0, 75, APP_LAUNCH_TIMING_BASE));
+             final FloatProp mPreviewAlpha = new FloatProp(0, 1, clampToDuration(
+                     LINEAR,
+                     WIDGET_CROSSFADE_DURATION_MILLIS / 2 /* delay */,
+                     WIDGET_CROSSFADE_DURATION_MILLIS / 2 /* duration */,
+-                    APP_LAUNCH_DURATION));
++                    APP_LAUNCH_TIMING_BASE));
+             final FloatProp mWindowRadius = new FloatProp(initialWindowRadius, finalWindowRadius);
+             final FloatProp mCornerRadiusProgress = new FloatProp(0, 1);
+ 
+@@ -1250,10 +1255,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+ 
+             final FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
+                     NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
+-                    APP_LAUNCH_DURATION));
++                    APP_LAUNCH_TIMING_BASE));
+             final FloatProp mNavFadeIn = new FloatProp(0f, 1f, clampToDuration(
+                     NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
+-                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
++                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_TIMING_BASE));
+ 
+             @Override
+             public void onUpdate(float percent, boolean initOnly) {
+-- 
+2.54.0 (Apple Git-157)
+
