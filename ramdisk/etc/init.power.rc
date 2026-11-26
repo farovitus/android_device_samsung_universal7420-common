@@ -40,6 +40,10 @@ on boot
     chown system system /sys/class/devfreq/14ac0000.gpu/min_freq
     chmod 0664 /sys/class/devfreq/14ac0000.gpu/min_freq
 
+    # DRAM devfreq floor for the power HAL's touch and load-reset boosts.
+    chown system system /sys/class/devfreq/10800000.memory-controller/min_freq
+    chmod 0664 /sys/class/devfreq/10800000.memory-controller/min_freq
+
     # UFS clock gating switch for the power HAL's touch and launch boosts.
     chown system system /sys/devices/platform/15570000.ufs/clkgate_enable
     chmod 0664 /sys/devices/platform/15570000.ufs/clkgate_enable

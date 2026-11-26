@@ -64,6 +64,15 @@
             "ResetOnInit": true
         },
         {
+            "Name": "DMCMinFreq",
+            "Path": "/sys/class/devfreq/10800000.memory-controller/min_freq",
+            "Values": [
+                "1552000000",
+                "0"
+            ],
+            "ResetOnInit": true
+        },
+        {
             "Name": "PMQoSCpuDmaLatency",
             "Path": "/dev/cpu_dma_latency",
             "Values": [
@@ -122,6 +131,18 @@
         }
     ],
     "Actions": [
+        {
+            "PowerHint": "CPU_LOAD_RESET",
+            "Node": "DMCMinFreq",
+            "Duration": 100,
+            "Value": "1552000000"
+        },
+        {
+            "PowerHint": "INTERACTION",
+            "Node": "DMCMinFreq",
+            "Duration": 33,
+            "Value": "1552000000"
+        },
         {
             "PowerHint": "INTERACTION",
             "Node": "TAUClampBoost",

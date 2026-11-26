@@ -18,7 +18,8 @@ allow hal_power_default{
     sysfs_light
 }:file rw_file_perms;
 
-# GPU devfreq floor (/sys/class/devfreq/14ac0000.gpu/min_freq).
+# GPU and DRAM devfreq floors (/sys/class/devfreq/14ac0000.gpu/min_freq,
+# /sys/class/devfreq/10800000.memory-controller/min_freq).
 allow hal_power_default sysfs_devfreq:dir r_dir_perms;
 allow hal_power_default sysfs_devfreq:file rw_file_perms;
 
