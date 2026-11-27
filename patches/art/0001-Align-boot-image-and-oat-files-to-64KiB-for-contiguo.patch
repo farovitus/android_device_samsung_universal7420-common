@@ -1,0 +1,76 @@
+From f7ad56c06f441a283c05cb6eabdac0b7eac7d3f1 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Fri, 27 Nov 2026 08:49:15 +0200
+Subject: [PATCH] Align boot image and oat files to 64KiB for contiguous TLB
+ entries
+
+On my phone (Exynos 7420, Cortex-A57 + A53, 4KiB-page kernel 6.18) the
+kernel reads executable file mappings into 64KiB folios and arm64 maps a
+64KiB folio with one contiguous TLB entry, but only where the virtual
+address and the file offset agree modulo 64KiB. Oat files have p_vaddr
+equal to p_offset, so their code qualifies only when the oat file starts
+64KiB-aligned.
+
+Boot image components and their oat files are laid out back to back in
+one reservation, each rounded up to kElfSegmentAlignment (16KiB), and
+the reservation moves by a random multiple of 16KiB. In the shipped
+arm64 boot image boot.oat starts at 0x4000 modulo 64KiB and
+boot-framework.oat, boot-core-icu4j.oat and boot-bouncycastle.oat at
+0x8000, so no relocation delta places all of them, and each file's code
+is contiguous-mapped only when the random delta happens to suit it.
+
+Raise kElfSegmentAlignment to 64KiB. It is the one value dex2oat uses
+to round image sizes, oat segment layout and the reservation, and the
+runtime uses to take each image and oat file out of the reservation and
+to choose the relocation delta, so every boot oat file then starts
+64KiB-aligned under any delta. The runtime already handles this value
+being larger than the page size (16KiB on 4KiB devices); app images keep
+relocating to any page-aligned address.
+
+Measured by restarting the framework until boot-framework.oat landed
+congruent by chance (the effect this change makes certain), SystemUI UI
+thread over 3 shade pull/collapse cycles: L1 iTLB refills 8.10 per 1000
+instructions with both files misaligned, 6.58 and 7.02 with
+boot-framework.oat congruent (-13 to -19 %), 7.50 with only boot.oat
+congruent; cycles per instruction within noise.
+
+Cost: about 0.7MiB more arm64 boot image files (similar for arm), padding
+in every oat and app image file, about 1MiB more reserved address space,
+and 2 fewer bits of boot image ASLR (the +/-16MiB delta moves in 64KiB
+steps). Artifacts compiled with the old alignment fail the oat header
+check and are recompiled; the boot classpath checksums change with the
+new boot image anyway.
+
+Not built: this needs the platform build, so it is untested as code.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ libartbase/base/globals.h | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/libartbase/base/globals.h b/libartbase/base/globals.h
+index 3ecde7d..549889a 100644
+--- a/libartbase/base/globals.h
++++ b/libartbase/base/globals.h
+@@ -53,7 +53,17 @@ static constexpr size_t kMaxPageSize = kMinPageSize;
+ // to be able to generate OAT (ELF) and other image files with alignment other than the host page
+ // size. kElfSegmentAlignment needs to be equal to the largest page size supported. Effectively,
+ // this is the value to be used in images files for aligning contents to page size.
+-static constexpr size_t kElfSegmentAlignment = kMaxPageSize;
++//
++// It is raised to 64KiB, the span arm64 maps with one contiguous TLB entry on
++// 4KiB pages. The kernel reads executable file mappings into 64KiB folios, but
++// can only map a folio with one TLB entry where its virtual address and file
++// offset agree modulo 64KiB. Boot image components and their oat files are laid
++// out back to back in one reservation, each rounded up to this value, and the
++// reservation moves by a random multiple of it; with 64KiB every boot oat file
++// starts 64KiB-aligned and its code is mapped that way.
++static constexpr size_t kContiguousTlbSpan = 64 * 1024;
++static constexpr size_t kElfSegmentAlignment =
++    kMaxPageSize > kContiguousTlbSpan ? kMaxPageSize : kContiguousTlbSpan;
+ 
+ #if defined(NDEBUG) && !defined(__clang_analyzer__)
+ static constexpr bool kIsDebugBuild = false;
+-- 
+2.54.0 (Apple Git-157)
+
