@@ -36,6 +36,12 @@ on boot
     chown system system /dev/cpuctl/top-app/cpu.uclamp.min
     chmod 0664 /dev/cpuctl/top-app/cpu.uclamp.min
 
+    # Top-app wakeups take the biggest idle CPU, not the first idle one
+    # their utilisation fits (kernel b653c365). Bursty foreground threads
+    # such as a WebView renderer otherwise settle on an A53 while the A57s
+    # idle: PCMark Web 5753 -> 5947, no extra current.
+    write /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 1
+
     # GPU devfreq floor for the power HAL's launch and rendering boosts.
     chown system system /sys/class/devfreq/14ac0000.gpu/min_freq
     chmod 0664 /sys/class/devfreq/14ac0000.gpu/min_freq
