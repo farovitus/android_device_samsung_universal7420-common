@@ -126,9 +126,6 @@ TARGET_HEALTH_CHARGING_CONTROL_SUPPORTS_DEADLINE := false
 
 # Manifest
 DEVICE_MANIFEST_FILE += $(COMMON_PATH)/manifest.xml
-ifeq ($(NK_HAS_CAMERA),true)
-DEVICE_MANIFEST_FILE += $(COMMON_PATH)/manifest_camera.xml
-endif
 ifeq ($(NK_HAS_MODEM),true)
 DEVICE_MANIFEST_FILE += $(COMMON_PATH)/manifest_radio.xml
 endif

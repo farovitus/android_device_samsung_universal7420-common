@@ -30,3 +30,11 @@ hal_client_domain(hal_camera_default, hal_graphics_allocator)
 get_prop(hal_camera_default, exported_camera_prop)
 
 vndbinder_use(hal_camera_default)
+
+# libcamera lists media devices through sysfs (bus/media, dev/char,
+# of_node), and the software ISP shares its parameter block with the
+# IPA through a memfd (memfd:softIsp_params, labelled tmpfs).
+allow hal_camera_default sysfs:dir r_dir_perms;
+allow hal_camera_default sysfs:file r_file_perms;
+allow hal_camera_default sysfs:lnk_file { read getattr };
+allow hal_camera_default tmpfs:file { read write map };

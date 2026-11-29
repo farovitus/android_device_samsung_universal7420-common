@@ -79,19 +79,11 @@ TARGET_SCREEN_WIDTH := 1440
 # Mesa panfrost, minigbm and the KMS HWC for the 6.6 kernel
 $(call inherit-product, vendor/nk/gfx/nk_gfx.mk)
 
-# Camera: on 6.6 a libcamera HAL3 module behind the legacy provider
-# (kernel_out/bringup/camera/DESIGN.md), not Samsung's fimc-is HAL.
+# Camera: libcamera (simple pipeline + software ISP) behind its AIDL
+# provider, for the front S5K4E6. vendor/nk/camera brings its init rc,
+# VINTF fragment, HAL config and feature file.
 ifeq ($(NK_HAS_CAMERA),true)
-PRODUCT_PACKAGES += \
-	android.hardware.camera.provider@2.5-service \
-	libion
-
-PRODUCT_COPY_FILES += \
-	frameworks/native/data/etc/android.hardware.camera.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.xml \
-	frameworks/native/data/etc/android.hardware.camera.flash-autofocus.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.flash-autofocus.xml \
-	frameworks/native/data/etc/android.hardware.camera.front.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.front.xml \
-	frameworks/native/data/etc/android.hardware.camera.full.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.full.xml \
-	frameworks/native/data/etc/android.hardware.camera.raw.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.raw.xml
+$(call inherit-product, vendor/nk/camera/nk_camera.mk)
 endif
 
 # Charger
