@@ -1,0 +1,21 @@
+From: FAROVITUS <farovitus@gmail.com>
+Date: Sun, 29 Nov 2026 21:35:27 +0200
+Subject: [PATCH] Aperture: Make room for the full 4:3 viewfinder
+
+On my Galaxy S6, the 4:3 viewfinder lost 79 pixels on each side
+because the secondary controls occupied part of the viewfinder's
+height. Extend the viewfinder behind those controls up to the
+primary bar. Keep fitCenter so the user can frame the whole photo.
+
+diff --git a/app/src/main/res/layout/activity_camera.xml b/app/src/main/res/layout/activity_camera.xml
+--- a/app/src/main/res/layout/activity_camera.xml
++++ b/app/src/main/res/layout/activity_camera.xml
+@@ -18,7 +18,7 @@
+         android:layout_width="0dp"
+         android:layout_height="0dp"
+         android:soundEffectsEnabled="false"
+-        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
++        app:layout_constraintBottom_toTopOf="@+id/primaryBarLayout"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent"
+         app:layout_constraintTop_toTopOf="parent"
