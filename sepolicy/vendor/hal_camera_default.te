@@ -42,3 +42,8 @@ allow hal_camera_default tmpfs:file { read write map };
 # The rear flash LED (S2MPB02, labelled sysfs_camera) is the torch; the
 # provider finds it by listing /sys/class/leds.
 allow hal_camera_default sysfs_leds:dir r_dir_perms;
+
+# The software ISP debayers on the GPU through Mesa (libEGL_mesa,
+# libgallium_dri): the /dev/dri render node (gpu_device) and the GPU's
+# sysfs uevent (sysfs_gpu), which drmGetDevices2() reads.
+gpu_sphal_use(hal_camera_default)
