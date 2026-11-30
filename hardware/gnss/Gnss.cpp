@@ -29,7 +29,6 @@ std::vector<std::unique_ptr<ThreadFuncArgs>> Gnss::sThreadFuncArgsList;
 sp<IGnssCallback> Gnss::sGnssCbIface = nullptr;
 bool Gnss::sInterfaceExists = false;
 bool Gnss::sWakelockHeldGnss = false;
-bool Gnss::sWakelockHeldFused = false;
 
 GpsCallbacks Gnss::sGnssCb = {
     .size = sizeof(GpsCallbacks),
@@ -338,16 +337,6 @@ void Gnss::releaseWakelockGnss() {
     updateWakelock();
 }
 
-void Gnss::acquireWakelockFused() {
-    sWakelockHeldFused = true;
-    updateWakelock();
-}
-
-void Gnss::releaseWakelockFused() {
-    sWakelockHeldFused = false;
-    updateWakelock();
-}
-
 void Gnss::updateWakelock() {
     // Track the state of the last request - in case the wake lock in the layer above is reference
     // counted.
@@ -358,10 +347,9 @@ void Gnss::updateWakelock() {
         return;
     }
 
-    if (sWakelockHeldGnss || sWakelockHeldFused) {
+    if (sWakelockHeldGnss) {
         if (!sWakelockHeld) {
-            ALOGI("%s: GNSS HAL Wakelock acquired due to gps: %d, fused: %d", __func__,
-                    sWakelockHeldGnss, sWakelockHeldFused);
+            ALOGI("%s: GNSS HAL Wakelock acquired", __func__);
             sWakelockHeld = true;
             auto ret = sGnssCbIface->gnssAcquireWakelockCb();
             if (!ret.isOk()) {
@@ -717,40 +705,10 @@ Return<sp<IGnssDebug>> Gnss::getExtensionGnssDebug()  {
 }
 
 Return<sp<IGnssBatching>> Gnss::getExtensionGnssBatching()  {
-    if (mGnssIface == nullptr) {
-        ALOGE("%s: Gnss interface is unavailable", __func__);
-        return nullptr;
-    }
-
-    if (mGnssBatching == nullptr) {
-        hw_module_t* module;
-        const FlpLocationInterface* flpLocationIface = nullptr;
-        int err = hw_get_module(FUSED_LOCATION_HARDWARE_MODULE_ID, (hw_module_t const**)&module);
-
-        if (err != 0) {
-            ALOGE("gnss flp hw_get_module failed: %d", err);
-        } else if (module == nullptr) {
-            ALOGE("Fused Location hw_get_module returned null module");
-        } else if (module->methods == nullptr) {
-            ALOGE("Fused Location hw_get_module returned null methods");
-        } else {
-            hw_device_t* device;
-            err = module->methods->open(module, FUSED_LOCATION_HARDWARE_MODULE_ID, &device);
-            if (err != 0) {
-                ALOGE("flpDevice open failed: %d", err);
-            } else {
-                flp_device_t * flpDevice = reinterpret_cast<flp_device_t*>(device);
-                flpLocationIface = flpDevice->get_flp_interface(flpDevice);
-            }
-        }
-
-        if (flpLocationIface == nullptr) {
-            ALOGE("%s: GnssBatching interface is not implemented by HAL", __func__);
-        } else {
-            mGnssBatching = new GnssBatching(flpLocationIface);
-        }
-    }
-    return mGnssBatching;
+    // Batching came from the fused location HAL, whose header
+    // (fused_location.h) libhardware no longer has. A null extension tells
+    // the framework batching is not supported.
+    return nullptr;
 }
 
 void Gnss::handleHidlDeath() {
@@ -763,10 +721,6 @@ void Gnss::handleHidlDeath() {
     }
     if (mGnssNavigationMessage != nullptr) {
         mGnssNavigationMessage->close();
-    }
-    if (mGnssBatching != nullptr) {
-        mGnssBatching->stop();
-        mGnssBatching->cleanup();
     }
     cleanup();
 

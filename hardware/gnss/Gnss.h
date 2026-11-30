@@ -19,7 +19,6 @@
 
 #include <AGnss.h>
 #include <AGnssRil.h>
-#include <GnssBatching.h>
 #include <GnssConfiguration.h>
 #include <GnssDebug.h>
 #include <GnssGeofencing.h>
@@ -30,7 +29,6 @@
 
 #include <ThreadCreationWrapper.h>
 #include <android/hardware/gnss/1.0/IGnss.h>
-#include <hardware/fused_location.h>
 #include <hardware/gps.h>
 #include <hidl/Status.h>
 
@@ -109,15 +107,6 @@ class Gnss : public IGnss {
     static void setSystemInfoCb(const LegacyGnssSystemInfo* info);
 
     /*
-     * Wakelock consolidation, only needed for dual use of a gps.h & fused_location.h HAL
-     *
-     * Ensures that if the last call from either legacy .h was to acquire a wakelock, that a
-     * wakelock is held.  Otherwise releases it.
-     */
-    static void acquireWakelockFused();
-    static void releaseWakelockFused();
-
-    /*
      * Holds function pointers to the callback methods.
      */
     static GpsCallbacks sGnssCb;
@@ -139,12 +128,10 @@ class Gnss : public IGnss {
         sp<Gnss> mGnss;
     };
 
-    // for wakelock consolidation, see above
     static void acquireWakelockGnss();
     static void releaseWakelockGnss();
     static void updateWakelock();
     static bool sWakelockHeldGnss;
-    static bool sWakelockHeldFused;
 
     /*
      * Cleanup for death notification
@@ -160,7 +147,6 @@ class Gnss : public IGnss {
     sp<GnssNavigationMessage> mGnssNavigationMessage = nullptr;
     sp<GnssDebug> mGnssDebug = nullptr;
     sp<GnssConfiguration> mGnssConfig = nullptr;
-    sp<GnssBatching> mGnssBatching = nullptr;
 
     sp<GnssHidlDeathRecipient> mDeathRecipient;
 

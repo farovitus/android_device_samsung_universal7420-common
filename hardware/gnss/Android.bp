@@ -8,7 +8,6 @@ cc_library_shared {
         "AGnss.cpp",
         "AGnssRil.cpp",
         "Gnss.cpp",
-        "GnssBatching.cpp",
         "GnssDebug.cpp",
         "GnssGeofencing.cpp",
         "GnssMeasurement.cpp",
