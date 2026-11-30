@@ -48,6 +48,16 @@ lib64/libsensorlistener.so:vendor/lib64/libsensorlistener.so
 # sensorhub patch - from note 5
 bin/bcm_sensorhub_a2.patch
 
+# Fingerprint - Synaptics VFS7xxx stack from G920FXXU6EQL1 (N)
+lib/libbauthserver.so:vendor/lib/libbauthserver.so|ef685045634202458a150a1096eabdb0f04989e4
+lib64/libbauthserver.so:vendor/lib64/libbauthserver.so|6a30487663ea64b57819fdcb2d9a74167130800a
+lib/libbauthtzcommon.so:vendor/lib/libbauthtzcommon.so|56a4ac59f317b960e631090e9644311297c3c867
+lib64/libbauthtzcommon.so:vendor/lib64/libbauthtzcommon.so|62e711ab11b27c0036350188cb466750f362b35e
+lib/libegis_fp_normal_sensor_test.so:vendor/lib/libegis_fp_normal_sensor_test.so|f12d1dcd3764436c1a80ec93899dda333df30a32
+lib64/libegis_fp_normal_sensor_test.so:vendor/lib64/libegis_fp_normal_sensor_test.so|d1b3446cd433d1f197d408e31204e2959ff73159
+lib/libsynaFpSensorTestNwd.so:vendor/lib/libsynaFpSensorTestNwd.so|bf731c89f66bc886a874b8c0113ccd0607ccaf48
+lib64/libsynaFpSensorTestNwd.so:vendor/lib64/libsynaFpSensorTestNwd.so|23a7cf5d3e6eb5d5176bf2edbf3c39f03148ca31
+
 # Gatekeeper - from A810FXXS2CTJ2
 vendor/lib/hw/gatekeeper.exynos7420.so:vendor/lib/hw/gatekeeper.universal7420.so
 vendor/lib64/hw/gatekeeper.exynos7420.so:vendor/lib64/hw/gatekeeper.universal7420.so

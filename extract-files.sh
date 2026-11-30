@@ -98,4 +98,12 @@ sed -i "s/SSLv3_client_method/SSLv23_method\x00\x00\x00\x00\x00\x00/" $BLOB_ROOT
 "${PATCHELF}" --remove-needed libpermission.so $BLOB_ROOT/vendor/lib/libsensor-mod.so
 "${PATCHELF}" --remove-needed libpermission.so $BLOB_ROOT/vendor/lib64/libsensor-mod.so
 
+# The Nougat fingerprint libraries list libstdc++, which Android 17 vendor
+# code can't load; their __cxa_* symbols come from libc.
+for lib in lib lib64; do
+    for blob in libbauthtzcommon.so libegis_fp_normal_sensor_test.so; do
+        "${PATCHELF}" --remove-needed libstdc++.so "$BLOB_ROOT/vendor/$lib/$blob"
+    done
+done
+
 "${MY_DIR}/setup-makefiles.sh"
