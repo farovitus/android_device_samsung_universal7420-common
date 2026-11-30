@@ -1,26 +1,28 @@
-Kernel 6.18.39-4k-g03dcbfbe7bb6, SM_G920F lineage-24.0-android17-6.18
-commit 03dcbfbe7bb6, built clean (no uncommitted edits) with
+Kernel 6.18.39-4k-g75b8545c345e, SM_G920F lineage-24.0-android17-6.18
+commit 75b8545c345e, built clean (no uncommitted edits) with
 ./build.sh --zip (NDK clang 21).
 
 Image   the sbootz stub with an lz4 copy of arch/arm64/boot/Image
         (boot.img-zImage). Its arm64 header text_offset (offset 8) is
         0x205000; S-Boot does not boot an Image without it.
-        sha256 ccc95f34e1c120054248226bf2636b03577d8d0933f40652e77e9baa4613ae2c
+        sha256 ece50faf81251d2bdc88f76b4cc770c2e11d87e371dc7e1d1fcee15c10477444
 dt.img  dtbTool DT image (boot.img-dtb), zeroflte EUR revisions 00-07,
         for the boot image's --dt slot.
-        sha256 d2c44ad5c01cc2693cce860f3c8a20074aff13653251a9c9c6c8b75c0b1f51e4
-modules/  the build's 153 loadable modules (*.ko), vermagic
-        6.18.39-4k-g03dcbfbe7bb6, including the camera (s5k4e6, ak7375,
-        v4l2-cci) and MFC (s5p-mfc) modules. BOARD_VENDOR_KERNEL_MODULES
+        sha256 2b70ff298a1b93b617d33f411aed2cb28200f6199d58fb4f169ee98a4f0c5ba9
+modules/  the build's 154 loadable modules (*.ko), vermagic
+        6.18.39-4k-g75b8545c345e, including the camera (s5k4e6, ak7375,
+        v4l2-cci), MFC (s5p-mfc) and NFC (sec-nfc) modules;
+        wrapfd_kunit is left out. BOARD_VENDOR_KERNEL_MODULES
         installs them in /vendor/lib/modules. The kernel refuses modules
         from a build with another config.
         sha256 of the sorted "shasum -a 256 *.ko" listing:
-        145977e7e3911899f580d4000890e9fd1a84b18a83256523d21c54198d3fa937
+        98f04909a9d37561eb4c02c78a49f2a360500989a776252a49c4d553841c9520
 
 Replace Image, dt.img and modules/ together, from one build, and update
-this file. A build of the same source (built before the commit, so its
-version reads -dirty) booted on the phone with ROM 20261130 on
-2026-11-30 (Enforcing, both cameras streaming).
+this file. Test builds of the same source booted on the phone with
+ROM 20261130 on 2026-11-30 (Enforcing, NFC NCI reset answered, rear
+camera mode 0 with phase detect AF); this exact clean build was not
+booted.
 
 Kernel headers
 --------------
