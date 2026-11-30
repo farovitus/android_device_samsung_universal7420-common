@@ -209,10 +209,12 @@ PRODUCT_COPY_FILES += \
 	$(COMMON_PATH)/configs/media/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml
 
 # Hardware video codecs: AOSP's V4L2 Codec2 HAL over the kernel's s5p-mfc
-# driver (MFC v9). The 64-bit service only; both variants define the same
-# service. The HAL allocates its output through the gralloc pool, which
-# CCodec offers only when the pool mask has it (0x70000, Pixel's value);
-# without it the HAL's frame pool dereferences a missing block pool.
+# driver (MFC v9). The 64-bit service only: both variants define the same
+# service, and the :64 suffix alone still installed the 32-bit one, so
+# patches/external/v4l2_codec2/0006 builds it for 64-bit only. The HAL
+# allocates its output through the gralloc pool, which CCodec offers only
+# when the pool mask has it (0x70000, Pixel's value); without it the HAL's
+# frame pool dereferences a missing block pool.
 PRODUCT_SOONG_NAMESPACES += \
 	external/v4l2_codec2
 

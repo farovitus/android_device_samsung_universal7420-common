@@ -1,0 +1,48 @@
+From 7f7f96a03d46d255d62b509c74807275a2f9acf1 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Mon, 30 Nov 2026 15:03:05 +0000
+Subject: [PATCH] service: build the V4L2 Codec2 service for 64-bit only
+
+The device asks for the 64-bit service, but Soong installed the 32-bit
+variant as well. Both .rc files define the same init service, init kept
+the 32-bit one, and minijail killed it with SIGSYS on mmap2 because the
+seccomp policy is the 64-bit one. Nothing registered the Codec2 store,
+so every video decode, software ones included, hung.
+
+Build the service for 64-bit only, so only the -64 binary and its .rc
+are installed.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ service/Android.bp | 16 +++++-----------
+ 1 file changed, 5 insertions(+), 11 deletions(-)
+
+diff --git a/service/Android.bp b/service/Android.bp
+index 7a0bc41..b016933 100644
+--- a/service/Android.bp
++++ b/service/Android.bp
+@@ -50,16 +50,10 @@ cc_binary {
+         "-DV4L2_CODEC2_SERVICE_V4L2_STORE",
+     ],
+ 
+-    compile_multilib: "both",
+-    multilib: {
+-        lib32: {
+-            suffix: "-32",
+-            init_rc: ["android.hardware.media.c2@1.2-service-v4l2-32.rc"],
+-        },
+-        lib64: {
+-            suffix: "-64",
+-            init_rc: ["android.hardware.media.c2@1.2-service-v4l2-64.rc"],
+-        },
+-    },
++    // Only the 64-bit service: its 32-bit twin defines the same init
++    // service, and init kept whichever .rc it read first.
++    compile_multilib: "64",
++    suffix: "-64",
++    init_rc: ["android.hardware.media.c2@1.2-service-v4l2-64.rc"],
+     vintf_fragments: ["android.hardware.media.c2@1.2-service-v4l2.xml"],
+ }
+-- 
+2.43.0
+
