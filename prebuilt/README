@@ -1,25 +1,25 @@
-Kernel 6.18.39-4k-ge15b86d94b45, SM_G920F lineage-24.0-android17-6.18
-commit e15b86d94b45, built clean (no uncommitted edits) with
+Kernel 6.18.39-4k-g7c3c7899e9af, SM_G920F lineage-24.0-android17-6.18
+commit 7c3c7899e9af, built clean (no uncommitted edits) with
 ./build.sh --zip (NDK clang 21).
 
 Image   the sbootz stub with an lz4 copy of arch/arm64/boot/Image
         (boot.img-zImage). Its arm64 header text_offset (offset 8) is
         0x205000; S-Boot does not boot an Image without it.
-        sha256 a860d3478740ba892be9acf9ff9a1e46d40cafe0e6c79d90375a0c9ee5000b96
+        sha256 e9734f19bca2b0aaab59c257573aa9f1f47bfb11053e32d18ed191eaf12bbfaf
 dt.img  dtbTool DT image (boot.img-dtb), zeroflte EUR revisions 00-07,
         for the boot image's --dt slot.
-        sha256 688634dad7f3af835fe6671fbea9b13ed5e925477920fd4ecdeb55c98d35d6f7
+        sha256 d2c44ad5c01cc2693cce860f3c8a20074aff13653251a9c9c6c8b75c0b1f51e4
 modules/  the build's 153 loadable modules (*.ko), vermagic
-        6.18.39-4k-ge15b86d94b45, including the camera (s5k4e6, ak7375,
+        6.18.39-4k-g7c3c7899e9af, including the camera (s5k4e6, ak7375,
         v4l2-cci) and MFC (s5p-mfc) modules. BOARD_VENDOR_KERNEL_MODULES
         installs them in /vendor/lib/modules. The kernel refuses modules
         from a build with another config.
         sha256 of the sorted "shasum -a 256 *.ko" listing:
-        a0c2bfe916d6fe7ab7e3373aaa58d7223f6177dea0079a3b7a7e7cb901a56d50
+        f2a5d17000a4f9531a8d1f85f7f30e5506034d4301224bbec3e8140080dffa36
 
 Replace Image, dt.img and modules/ together, from one build, and update
 this file. This set booted on the phone with ROM 20261130 on 2026-11-30
-(Enforcing, both cameras).
+(Enforcing, both cameras streaming).
 
 Kernel headers
 --------------
