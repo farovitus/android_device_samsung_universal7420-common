@@ -38,3 +38,7 @@ allow hal_camera_default sysfs:dir r_dir_perms;
 allow hal_camera_default sysfs:file r_file_perms;
 allow hal_camera_default sysfs:lnk_file { read getattr };
 allow hal_camera_default tmpfs:file { read write map };
+
+# The rear flash LED (S2MPB02, labelled sysfs_camera) is the torch; the
+# provider finds it by listing /sys/class/leds.
+allow hal_camera_default sysfs_leds:dir r_dir_perms;

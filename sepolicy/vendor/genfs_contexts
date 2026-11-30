@@ -48,6 +48,7 @@ genfscon sysfs /devices/virtual/audio/codec         u:object_r:sysfs_codec:s0
 
 # Camera
 genfscon sysfs /devices/virtual/camera                          u:object_r:sysfs_camera:s0
+genfscon sysfs /devices/platform/i2c-tsp-analog-pmic/i2c-2/2-0059/leds u:object_r:sysfs_camera:s0
 
 # CPU/Scheduler devices
 
