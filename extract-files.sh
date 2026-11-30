@@ -72,6 +72,13 @@ BLOB_ROOT="$ANDROID_ROOT"/vendor/"$VENDOR"/"$DEVICE_COMMON"/proprietary
 
 "${PATCHELF}" --replace-needed libgui.so libsensor-mod.so $BLOB_ROOT/vendor/bin/hw/gpsd
 
+# gpsd and the GPS HAL keep their pipes and state in /data/vendor/gps, where
+# lhd already is, and gpsd reads gps.conf from vendor. Same-length strings.
+sed -i "s|/data/system/gps|/data/vendor/gps|g" $BLOB_ROOT/vendor/bin/hw/gpsd
+sed -i "s|/data/system/gps|/data/vendor/gps|g" $BLOB_ROOT/vendor/lib64/hw/gps.universal7420.so
+sed -i "s|/system/etc/gps.conf|/vendor/etc/gps.conf|g" $BLOB_ROOT/vendor/bin/hw/gpsd
+sed -i "s|/data/system/gps/|/data/vendor/gps/|g" $BLOB_ROOT/vendor/etc/gnss/gps.xml
+
 "${PATCHELF}" --remove-needed vendor.samsung.hardware.nfc@1.0.so $BLOB_ROOT/vendor/lib/hw/nfc_nci.default.so
 "${PATCHELF}" --remove-needed vendor.samsung.hardware.nfc@1.0.so $BLOB_ROOT/vendor/lib64/hw/nfc_nci.default.so
 

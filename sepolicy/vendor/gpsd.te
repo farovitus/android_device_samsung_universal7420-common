@@ -1,16 +1,7 @@
 # gpsd.te
+#
+# The SLSI policy defines gpsd and gives it /data/vendor/gps, rild,
+# sockets and the suspend HAL. Add what our gpsd needs on top.
 
-# Automatically label files created in /data/system/gps as gps_data_file
-file_type_auto_trans(gpsd, system_data_file, gps_data_file)
-
-# audit2allow
-allow gpsd sensorservice_service:service_manager find;
-allow gpsd servicemanager:binder call;
-allow gpsd system_server:unix_stream_socket { read write };
-
-# /data/system/gps
-allow gpsd gps_data_file:dir rw_dir_perms;
-allow gpsd gps_data_file:file create_file_perms;
-allow gpsd gps_data_file:fifo_file create_file_perms;
-
-dontaudit gpsd system_data_file:dir search;
+# gpsd holds a wakelock while a session runs
+wakelock_use(gpsd)
