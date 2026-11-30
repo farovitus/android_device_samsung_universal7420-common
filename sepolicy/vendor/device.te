@@ -14,6 +14,9 @@ type tombstones_block_device, dev_type;
 type emmcblk_device, file_type;
 
 type fingerprint_device, dev_type;
+# /dev/ion and /dev/s5p-smem: the kernel's world-shared buffer nodes for the
+# fingerprint TA library only, kept apart from the platform's ion_device.
+type fingerprint_secbuf_device, dev_type;
 type gps_device, dev_type;
 type mif_device, dev_type;
 type rfkill_device, dev_type;
