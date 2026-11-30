@@ -17,4 +17,7 @@
   <!-- LineageOS -->
   <project path="hardware/samsung" name="LineageOS/android_hardware_samsung" remote="github" revision="lineage-24.0"/>
   <project path="device/samsung_slsi/sepolicy" name="LineageOS/android_device_samsung_slsi_sepolicy" remote="github" revision="lineage-24.0"/>
+  <!-- AOSP: the V4L2 Codec2 HAL our patches and device-common.mk are built on -->
+  <remove-project name="LineageOS/android_external_v4l2_codec2"/>
+  <project path="external/v4l2_codec2" name="platform/external/v4l2_codec2" remote="aosp" revision="refs/tags/android-17.0.0_r1" groups="pdk" clone-depth="1"/>
 </manifest>
