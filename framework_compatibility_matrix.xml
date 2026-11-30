@@ -12,4 +12,14 @@
             <regex-instance>.*</regex-instance>
         </interface>
     </hal>
+    <!-- The GPS HAL is the legacy gps.h module behind the HIDL gnss 1.0
+         wrapper; FCM 7 and up accept HIDL gnss 2.0-1 and AIDL only. -->
+    <hal format="hidl" optional="true">
+        <name>android.hardware.gnss</name>
+        <version>1.0</version>
+        <interface>
+            <name>IGnss</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
 </compatibility-matrix>
