@@ -16,8 +16,8 @@ NK_HAS_NFC ?= false
 # which loads the hub's RAM patch and runs its firmware.
 NK_HAS_SENSORHUB ?= true
 # GPS (gpsd and the GNSS HAL) also runs on the BCM4773 through lhd, so it
-# needs NK_HAS_SENSORHUB.
-NK_HAS_GPS ?= false
+# needs NK_HAS_SENSORHUB. gpsd and the HAL share /data/vendor/gps with lhd.
+NK_HAS_GPS ?= true
 # The Lineage touch HAL (glove, stylus, key disabler) drives Samsung's
 # sec/tsp and sec/sec_touchkey sysfs nodes, which the mainline stmfts and
 # touchkey drivers do not provide. Its VINTF entry must go with it:
