@@ -10,8 +10,9 @@ NK_HAS_MODEM ?= true
 NK_HAS_CAMERA ?= true
 # NFC: the S3FWRN5P through the 6.18 kernel's sec-nfc module
 # (/dev/sec-nfc) and Lineage's AIDL S.LSI HAL. Needs sec-nfc.ko in
-# prebuilt/modules and hardware/samsung_slsi/nfc in the tree.
-NK_HAS_NFC ?= false
+# prebuilt/modules (since 75b8545c345e) and hardware/samsung_slsi/nfc
+# in the tree.
+NK_HAS_NFC ?= true
 # Sensor hub: the BCM4773's bridge and ssp_sensors modules, and lhd,
 # which loads the hub's RAM patch and runs its firmware.
 NK_HAS_SENSORHUB ?= true
