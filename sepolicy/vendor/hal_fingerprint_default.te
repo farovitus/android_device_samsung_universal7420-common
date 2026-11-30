@@ -6,8 +6,10 @@ binder_call(system_app, hal_fingerprint_default)
 # kernel fp device
 allow hal_fingerprint_default fingerprint_device:chr_file rw_file_perms;
 
-# world-shared buffer for the trustlet (/dev/ion, /dev/s5p-smem)
+# world-shared buffer for the trustlet: /dev/s5p-smem, and /dev/ion, which
+# the platform policy labels ion_device
 allow hal_fingerprint_default fingerprint_secbuf_device:chr_file rw_file_perms;
+allow hal_fingerprint_default ion_device:chr_file rw_file_perms;
 
 # trust zone device
 allow hal_fingerprint_default tee:unix_stream_socket connectto;

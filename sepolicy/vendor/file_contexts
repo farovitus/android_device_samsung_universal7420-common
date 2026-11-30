@@ -48,7 +48,6 @@
 /dev/media[0-3]*             u:object_r:camera_device:s0
 /dev/m2m1shot_jpeg           u:object_r:camera_device:s0
 /dev/mtp_usb*                u:object_r:mtp_device:s0
-/dev/ion                     u:object_r:fingerprint_secbuf_device:s0
 /dev/s5p-smem                u:object_r:fingerprint_secbuf_device:s0
 /dev/rfkill                  u:object_r:rfkill_device:s0
 /dev/seiren                  u:object_r:seiren_device:s0
