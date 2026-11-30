@@ -1,24 +1,24 @@
-Kernel 6.18.33-4k-gf3ccfca590e7, SM_G920F lineage-22.2-android15-6.18 commit f3ccfca590e7, built with ./build.sh --zip (NDK clang 21).
+Kernel 6.18.33-4k-g26b734867087, SM_G920F lineage-22.2-android15-6.18
+commit 26b734867087, built clean (no uncommitted edits) with
+./build.sh --zip (NDK clang 21).
 
-Image   S-Boot variant of arch/arm64/boot/Image: arm64 header text_offset
-        (offset 8) set to 0x205000. S-Boot does not boot the unpatched Image.
-        Wi-Fi (cfg80211, brcmfmac, rfkill) is built in; its firmware
-        requests at probe wait for ueventd, which serves /vendor/firmware.
-        sha256 8f71a48a7b939974cc7736857959d7ca8fec882c5956b9b0a1abdbcd52377d5d
-dt.img  dtbTool DT image, zeroflte EUR revisions 00-07, for the boot
-        image's --dt slot.
-        sha256 349704193d54914a730c2f71984a1292b9abe714c5d1a672723f6bc290a30a33
-
-modules/  the build's 149 loadable modules (*.ko), vermagic
-        6.18.33-4k-gf3ccfca590e7. BOARD_VENDOR_KERNEL_MODULES installs
-        them in /vendor/lib/modules, and depmod at build time writes
-        modules.dep there. The kernel refuses modules from a build with
-        another config (their symbol CRCs differ).
-        sha256 of the "shasum -a 256 *.ko" listing:
-        0db8b8f0b1e724e3debab629b85822acb31f2b5e4427becd1fe63814f910bbfe
+Image   the sbootz stub with an lz4 copy of arch/arm64/boot/Image
+        (boot.img-zImage). Its arm64 header text_offset (offset 8) is
+        0x205000; S-Boot does not boot an Image without it.
+        sha256 48480e9fb835158983e12a26f4a32b2174164f9ffa6598c70169ff7a32c4370a
+dt.img  dtbTool DT image (boot.img-dtb), zeroflte EUR revisions 00-07,
+        for the boot image's --dt slot.
+        sha256 688634dad7f3af835fe6671fbea9b13ed5e925477920fd4ecdeb55c98d35d6f7
+modules/  the build's 153 loadable modules (*.ko), vermagic
+        6.18.33-4k-g26b734867087, including the camera (s5k4e6, ak7375,
+        v4l2-cci) and MFC (s5p-mfc) modules. BOARD_VENDOR_KERNEL_MODULES
+        installs them in /vendor/lib/modules. The kernel refuses modules
+        from a build with another config.
+        sha256 of the sorted "shasum -a 256 *.ko" listing:
+        7395cc2345db1ff16773eb0e0bf28e961f5a8cacc0eda7aa1b96d57c2248bfaf
 
 Replace Image, dt.img and modules/ together, from one build, and update
-this file.
+this file. A full ROM build from this set is not yet tested.
 
 Kernel headers
 --------------
