@@ -21,10 +21,11 @@ fabricated overlay) cut fragment threads per tile from 2477-2859 to
 overlay is not usable as such: the translucent tiles and the header
 then sit straight on the app below.
 
-I set the four flags DISABLED and READ_WRITE. Disabled, SystemUI uses
-the pre-QPR1 phone shade: opaque rows and tiles, and the behind scrim
-stops above the notification scrim instead of under it. READ_WRITE
-keeps them switchable with aflags for an on/off A/B.
+I set the four flags DISABLED and READ_ONLY (cp2a sets
+RELEASE_ACONFIG_REQUIRE_ALL_READ_ONLY, so aconfig refuses READ_WRITE).
+Disabled, SystemUI uses the pre-QPR1 phone shade: opaque rows and
+tiles, and the behind scrim stops above the notification scrim instead
+of under it.
 
 Not yet built or measured with the flags off; it needs a full ROM
 build.
@@ -43,7 +44,7 @@ Signed-off-by: FAROVITUS <farovitus@gmail.com>
 
 diff --git a/aconfig/cp2a/com.android.systemui/bouncer_ui_revamp_2_flag_values.textproto b/aconfig/cp2a/com.android.systemui/bouncer_ui_revamp_2_flag_values.textproto
 new file mode 100644
-index 0000000..ad75918
+index 0000000..9b32ba6
 --- /dev/null
 +++ b/aconfig/cp2a/com.android.systemui/bouncer_ui_revamp_2_flag_values.textproto
 @@ -0,0 +1,6 @@
@@ -51,11 +52,11 @@ index 0000000..ad75918
 +  package: "com.android.systemui"
 +  name: "bouncer_ui_revamp_2"
 +  state: DISABLED
-+  permission: READ_WRITE
++  permission: READ_ONLY
 +}
 diff --git a/aconfig/cp2a/com.android.systemui/bouncer_ui_revamp_flag_values.textproto b/aconfig/cp2a/com.android.systemui/bouncer_ui_revamp_flag_values.textproto
 new file mode 100644
-index 0000000..87159cc
+index 0000000..13ccea1
 --- /dev/null
 +++ b/aconfig/cp2a/com.android.systemui/bouncer_ui_revamp_flag_values.textproto
 @@ -0,0 +1,6 @@
@@ -63,11 +64,11 @@ index 0000000..87159cc
 +  package: "com.android.systemui"
 +  name: "bouncer_ui_revamp"
 +  state: DISABLED
-+  permission: READ_WRITE
++  permission: READ_ONLY
 +}
 diff --git a/aconfig/cp2a/com.android.systemui/notification_row_transparency_flag_values.textproto b/aconfig/cp2a/com.android.systemui/notification_row_transparency_flag_values.textproto
 new file mode 100644
-index 0000000..0ea714c
+index 0000000..3c695f5
 --- /dev/null
 +++ b/aconfig/cp2a/com.android.systemui/notification_row_transparency_flag_values.textproto
 @@ -0,0 +1,6 @@
@@ -75,11 +76,11 @@ index 0000000..0ea714c
 +  package: "com.android.systemui"
 +  name: "notification_row_transparency"
 +  state: DISABLED
-+  permission: READ_WRITE
++  permission: READ_ONLY
 +}
 diff --git a/aconfig/cp2a/com.android.systemui/notification_shade_blur_flag_values.textproto b/aconfig/cp2a/com.android.systemui/notification_shade_blur_flag_values.textproto
 new file mode 100644
-index 0000000..0bffdbe
+index 0000000..dd32b01
 --- /dev/null
 +++ b/aconfig/cp2a/com.android.systemui/notification_shade_blur_flag_values.textproto
 @@ -0,0 +1,6 @@
@@ -87,5 +88,5 @@ index 0000000..0bffdbe
 +  package: "com.android.systemui"
 +  name: "notification_shade_blur"
 +  state: DISABLED
-+  permission: READ_WRITE
++  permission: READ_ONLY
 +}
