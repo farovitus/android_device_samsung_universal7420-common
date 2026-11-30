@@ -239,15 +239,13 @@ PRODUCT_PACKAGES += \
 	android.hardware.neuralnetworks@1.1 \
 	libtextclassifier_hash
 
-# NFC
+# NFC: Lineage's AIDL S.LSI HAL (hardware/samsung_slsi/nfc) on the
+# kernel's /dev/sec-nfc. The NFC stack itself comes with the NFC apex.
 ifeq ($(NK_HAS_NFC),true)
 PRODUCT_PACKAGES += \
-	libnfc-nci \
-	libnfc_nci_jni \
-	NfcNci \
-	Tag \
+	android.hardware.nfc-service.sec \
 	com.android.nfc_extras \
-	android.hardware.nfc@1.2-service.exynos7420
+	Tag
 
 PRODUCT_COPY_FILES += \
 	frameworks/native/data/etc/android.hardware.nfc.hce.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.hce.xml \
