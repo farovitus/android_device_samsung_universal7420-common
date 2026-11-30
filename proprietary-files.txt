@@ -39,10 +39,6 @@ vendor/firmware/seiren_fw_sram.bin
 vendor/etc/nfc/sec_s3fwrn5p_rfreg.bin
 vendor/firmware/nfc/sec_s3fwrn5p_firmware.bin
 
-# NFC for Note 5 / S6 edge+
-vendor/etc/nfc/sec_s3fwrn5s_rfreg.bin
-vendor/firmware/nfc/sec_s3fwrn5s_firmware.bin
-
 # Sensors
 lib/libfloatingfeature.so:vendor/lib/libfloatingfeature.so
 lib64/libfloatingfeature.so:vendor/lib64/libfloatingfeature.so
