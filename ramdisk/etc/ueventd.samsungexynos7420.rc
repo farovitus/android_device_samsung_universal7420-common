@@ -109,6 +109,9 @@
 /dev/video231             0660   cameraserver      cameraserver
 /dev/media2               0660   media      media
 
+# NFC: the S.LSI HAL runs as nfc
+/dev/sec-nfc              0660   nfc        nfc
+
 # MobiCore
 /dev/mobicore             0700   system     system
 /dev/mobicore-user        0666   radio      system

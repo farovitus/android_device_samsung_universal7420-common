@@ -1,0 +1,8 @@
+# S3FWRN5P NFC controller on the NK 6.18 kernel.
+#
+# sec-nfc provides /dev/sec-nfc for the S.LSI NFC HAL. It ships with the
+# prebuilt kernel's modules in /vendor/lib/modules. Load it before class
+# hal starts the HAL on boot; the probe sleeps nowhere, so it does not
+# hold up init.
+on early-boot
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -d /vendor/lib/modules sec-nfc
