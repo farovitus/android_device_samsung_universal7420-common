@@ -44,6 +44,12 @@ ro.minui.pixel_format=RGBX_8888
 # Keystore
 ro.hardware.keystore=mdfpp
 
+# Media
+# /dev/ion exists only for the fingerprint TA's legacy ION subset and is
+# not open to media codecs. Codec2 picks ION over DMA-BUF heaps whenever
+# the node exists, so make it use the heaps.
+debug.c2.use_dmabufheaps=1
+
 # Ril
 ro.debug_level=0x494d
 telephony.lteOnCdmaDevice=0
