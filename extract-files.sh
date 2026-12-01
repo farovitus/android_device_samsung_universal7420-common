@@ -109,4 +109,25 @@ for lib in lib lib64; do
     done
 done
 
+# libsec-ril answers GET_SMSC_ADDRESS in +CSCA form, "<digits>",<toa>.
+# Android uses that string as the SMSC address: it keeps the digits up to
+# the comma and loses the '+', so every SMS goes out with an unknown-type
+# SMSC and the network refuses it (RP cause 111). Print "+<digits>" for
+# toa 145 and "<digits>" otherwise.
+python3 -I - "$BLOB_ROOT/vendor/lib64/libsec-ril.so" <<'PYEOF'
+import struct, sys
+path = sys.argv[1]
+d = bytearray(open(path, "rb").read())
+def put(off, old, new):
+    if d[off:off + len(old)] != old:
+        sys.exit("libsec-ril.so: unexpected bytes at %#x" % off)
+    d[off:off + len(new)] = new
+put(0x10eea7, b'"%s",%d\0', b"+%s\0,%d\0")
+# cmp w5, #145 in place of a dead movi v0.2d, #0
+put(0x28294c, bytes.fromhex("00e4006f"), struct.pack("<I", 0x710244bf))
+# cinc x2, x2, ne (skip the '+') in place of the dead va_list zeroing
+put(0x2829a0, bytes.fromhex("a0833ead"), struct.pack("<I", 0x9a820442))
+open(path, "wb").write(d)
+PYEOF
+
 "${MY_DIR}/setup-makefiles.sh"
