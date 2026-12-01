@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Tue, 1 Dec 2026 08:47:33 +0200
+Subject: [PATCH] nfc: complete open on CORE_RESET for pre-N7 chips
+
+NFC never turned on on my Galaxy S6, whose S.LSI chip predates N7. After the
+bootloader query the HAL sends these chips a CORE_RESET_CMD instead of
+PROP_FW_CFG and stays in the OPEN state. Their answer is an NCI packet,
+but the OPEN state parses it as bootloader info, maps no product, sends
+CORE_RESET again and loops until the stack's open timeout. The firmware
+check in NfcService then spent the full 60 s open timeout and enable
+stayed in the turning-on state.
+
+In the OPEN state, once the device is in ON mode, I now treat a
+CORE_RESET response or notification as the end of the open: stop the
+NCI timer, move to POSTINIT and report HAL_NFC_OPEN_CPLT_EVT OK. A
+failed CORE_RESET reports the open as failed and powers the chip off.
+Other NCI packets in that window are ignored.
+
+Measured on the phone (Lineage 24, 6.18 kernel), HAL bound over
+/vendor/lib64/nfc_nci_sec.so:
+- firmware check (nfcManager_doDownload): 60 s timeout -> about 1 s,
+  result true;
+- enable: stuck at state 2 -> on in 1.7 s (enabling 08:46:45.075,
+  RF discovery started 08:46:46.772), routing committed, polling on.
+
+Not measured: reading a tag or card emulation (no tag at hand yet), and
+power. The HAL still finds no firmware or RF register image, so no
+firmware or RF update runs; FW_UPDATE_MODE stays at 1.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ halimpl/src/hal_task.cc | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/halimpl/src/hal_task.cc b/halimpl/src/hal_task.cc
+index bf045b3..5b30860 100644
+--- a/halimpl/src/hal_task.cc
++++ b/halimpl/src/hal_task.cc
+@@ -28,6 +28,7 @@
+ #include <cutils/properties.h>
+ 
+ uint32_t fw_update_state = 0;
++extern eNFC_DEV_MODE dev_state;
+ int nfc_hal_nci_version = NCI_VER_1_0;         // 0x10 : NCI 1.0, 0x20 : NCI2.0
+ 
+ static void nfc_hal_state_switch(tNFC_HAL_MSG* msg, eHAL_STATE state) {
+@@ -144,6 +145,34 @@ void nfc_hal_open_sm(tNFC_HAL_MSG* msg) {
+       ret = nfc_fw_send_cmd(FW_CMD_GET_BOOTINFO, bootParams, 7);
+       break;
+     case HAL_EVT_READ:
++      /* Chips older than N7 (N3, N5, N5P) get a CORE_RESET_CMD instead of
++       * PROP_FW_CFG after the bootloader query, and the state stays OPEN.
++       * Their answer is an NCI packet; parsing it as bootloader info maps
++       * no product, sends CORE_RESET again and loops until the stack's
++       * open timeout. The firmware answered, so the open is complete. */
++      if (dev_state == NFC_DEV_MODE_ON) {
++        tNFC_NCI_PKT* pkt = &msg->nci_packet;
++
++        nci_read_payload(msg);
++        util_nci_analyzer(pkt);
++        if (NCI_GID(pkt) != NCI_GID_CORE || NCI_OID(pkt) != NCI_CORE_RESET ||
++            (NCI_MT(pkt) == NCI_MT_RSP && NCI_LEN(pkt) != 0x03) ||
++            (NCI_MT(pkt) != NCI_MT_RSP && NCI_MT(pkt) != NCI_MT_NTF)) {
++          OSI_logd("Ignore NCI packet while waiting for CORE_RESET");
++          break;
++        }
++        OSI_timer_stop(nfc_hal_info.nci_timer);
++        if (NCI_MT(pkt) == NCI_MT_RSP && NCI_STATUS(pkt) != NCI_STATUS_OK) {
++          OSI_loge("CORE_RESET failed, status: 0x%02X", NCI_STATUS(pkt));
++          device_set_mode(NFC_DEV_MODE_OFF);
++          nfc_stack_cback(HAL_NFC_OPEN_CPLT_EVT, HAL_NFC_STATUS_FAILED);
++          break;
++        }
++        OSI_logd("F/W answered CORE_RESET: Send HAL_NFC_OPEN_CPLT_EVT(ok)");
++        nfc_hal_info.state = HAL_STATE_POSTINIT;
++        nfc_stack_cback(HAL_NFC_OPEN_CPLT_EVT, HAL_NFC_STATUS_OK);
++        break;
++      }
+ #ifdef NFC_SEC_ESE_COLDRESET
+       if (isBootCmdSent == false) {
+ #endif
+-- 
+2.54.0 (Apple Git-157)
+
