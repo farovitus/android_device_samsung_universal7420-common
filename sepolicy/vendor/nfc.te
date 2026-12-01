@@ -1,3 +1,7 @@
 # nfc.te
 
 allow nfc sec_efs_file:dir search;
+
+# The NFC app looks up /data/vendor/nfc, which only the HAL uses. A core
+# domain may not touch vendor data, so keep the denial out of the log.
+dontaudit nfc nfc_vendor_data_file:dir search;
