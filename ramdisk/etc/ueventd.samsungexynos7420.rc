@@ -6,6 +6,9 @@
 /dev/video1               0660   system     camera
 /dev/video2               0660   system     camera
 /dev/video3               0660   system     camera
+# FIMC-IS hardware ISP capture, rear and front (6.18 exynos7-is-scp)
+/dev/video40              0660   system     camera
+/dev/video41              0660   system     camera
 /dev/video20              0660   system     system
 /dev/video55              0660   system     graphics
 /dev/fimg2d               0666   system     graphics
