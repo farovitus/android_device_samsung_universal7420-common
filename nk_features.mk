@@ -29,11 +29,11 @@ NK_HAS_SEC_TOUCH ?= false
 # device (max77693-haptic), so it uses the input-FF HAL in
 # hardware/vibrator, not Samsung's timed_output one.
 NK_HAS_VIBRATOR ?= true
-# IR blaster: the S6 has one, but the kernel has no driver for it yet.
-# The IR HAL (android.hardware.ir-service.lineage) sends through rc-core's
-# LIRC device, /dev/lirc0, so the driver must register an rc-core
-# transmitter.
-NK_HAS_IR ?= false
+# IR blaster: the LED in the TMD4903 proximity sensor, driven by the
+# sensor hub. The 6.18 kernel's ssp_sensors registers it as an rc-core
+# transmitter (/dev/lirc0, since 055344aa), which the IR HAL
+# (android.hardware.ir-service.lineage) sends through.
+NK_HAS_IR ?= true
 # mDNIe screen modes (AdvancedDisplay) drive Samsung's mdnie sysfs class.
 # The DRM panel driver has no mDNIe control, so their settings would
 # change nothing; colour transforms belong in the HWC. A real mDNIe driver
