@@ -119,10 +119,6 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
 	android.hardware.biometrics.fingerprint-service.samsung
 
-# Fingerprint shim
-PRODUCT_PACKAGES += \
-	libbauthtzcommon_shim
-
 # FlipFlap
 PRODUCT_PACKAGES += \
 	FlipFlap
