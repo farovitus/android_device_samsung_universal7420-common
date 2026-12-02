@@ -100,6 +100,10 @@ genfscon sysfs /devices/virtual/sec/sec_touchkey      u:object_r:sysfs_sec_touch
 # 6.6: the touchkey controller is the only device on its i2c-gpio bus.
 genfscon sysfs /devices/platform/i2c-touchkey                  u:object_r:sysfs_sec_touchkey:s0
 
+# The MAX86900 heart-rate sensor's IIO device on HSI2C6 (DT alias i2c6),
+# which the sensors HAL turns on and reads.
+genfscon sysfs /devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057      u:object_r:sysfs_hrm:s0
+
 # Touchscreen: the stmfts i2c controller and everything below it,
 # including the input device's name and inhibited attributes.
 genfscon sysfs /devices/platform/soc@0/14e10000.i2c                 u:object_r:sysfs_stmfts:s0

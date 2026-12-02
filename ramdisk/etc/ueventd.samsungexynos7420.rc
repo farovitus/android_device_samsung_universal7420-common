@@ -194,6 +194,13 @@
 /sys/devices/platform/soc@0/14d30000.spi/spi_master/spi*/spi*.0/*/*/iio:device*    scan_elements/in_activity_en           0664    system    system
 /sys/devices/platform/soc@0/14d30000.spi/spi_master/spi*/spi*.0/*/*/iio:device*    scan_elements/in_timestamp_en          0664    system    system
 
+# MAX86900 heart-rate sensor IIO device, for the sensors HAL
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*    buffer/enable                   0664    system    system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*    buffer/length                   0664    system    system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*    buffer/watermark                0664    system    system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*    scan_elements/in_intensity_red_en  0664    system    system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*    scan_elements/in_intensity_ir_en   0664    system    system
+
 # Reactivation lock
 /dev/block/platform/15570000.ufs/by-name/STEADY    0660    system    system
 

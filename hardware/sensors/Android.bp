@@ -4,14 +4,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// IIO sub-HAL for the AOSP sensors multihal
+// IIO sub-HAL for the AOSP sensors multihal: the BCM4773 hub's sensors
+// and the MAX86900 heart-rate sensor
 // (android.hardware.sensors-service.multihal), which loads it through
 // /vendor/etc/sensors/hals.conf.
 cc_library_shared {
     name: "sensors.universal7420-iio",
     vendor: true,
     relative_install_path: "hw",
-    srcs: ["IioSensors.cpp"],
+    srcs: [
+        "HeartRate.cpp",
+        "IioSensors.cpp",
+    ],
     header_libs: ["android.hardware.sensors@2.X-multihal.header"],
     shared_libs: [
         "android.hardware.sensors@1.0",

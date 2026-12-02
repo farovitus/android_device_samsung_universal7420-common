@@ -5,7 +5,8 @@
  */
 
 /*
- * Sensors sub-HAL for the BCM4773 sensor hub on the NK 6.6 kernel.
+ * Sensors sub-HAL for the BCM4773 sensor hub on the NK 6.6 kernel, and
+ * the MAX86900 heart-rate sensor (mainline max30100 driver).
  *
  * The kernel's ssp_sensors drivers expose each hub sensor as an IIO device
  * with a kfifo buffer. This sub-HAL finds them by name, turns every scan
@@ -65,6 +66,17 @@ constexpr double kDegToRad = M_PI / 180.0;
 const char kIioDevices[] = "/sys/bus/iio/devices";
 
 /*
+ * MAX86900 (max30100 driver): 100 samples a second, 16-bit with the
+ * 1600 us LED pulses the device tree sets.
+ * persist.vendor.sensors.nk.hrm_contact is the IR level, in ADC counts,
+ * from which a finger counts as on the window. The IR channel's width
+ * sets the saturation level: 99 % of its full scale.
+ */
+constexpr double kHrmRateHz = 100;
+constexpr double kHrmContactDefault = 30000; /* finger 45-50k, air 16k (G920F) */
+constexpr double kHrmSaturatedShare = 0.99;
+
+/*
  * Default scales are the stock chip settings: MPU6500 at +-4 g
  * (8192 LSB/g) and +-2000 dps (16.4 LSB/dps). The hub's magnetometer unit
  * is not known; set persist.vendor.sensors.nk.magn_scale (uT per count) after
@@ -101,6 +113,9 @@ const SensorDesc kSensors[] = {
         {"ssp-sig-motion", Kind::SigMotion, SensorType::SIGNIFICANT_MOTION,
          "Significant Motion", "Broadcom", 1.0f, 1.0f, 0.4f, -1, 0, kOneShot | kWakeUp, 1.0,
          nullptr},
+        /* power: 50 mA IR pulses at 16 % duty plus the chip, estimated */
+        {"max30100", Kind::HeartRate, SensorType::HEART_RATE, "MAX86900 Heart Rate", "Maxim",
+         250.0f, 1.0f, 8.6f, 0, 0, kOnChange, 1.0, nullptr},
 };
 
 bool readTrimmed(const std::string& path, std::string* out) {
@@ -197,7 +212,8 @@ IioSensor::IioSensor(int32_t handle, const SensorDesc& desc, const std::string& 
     mInfo.minDelay = desc.minDelayUs;
     mInfo.fifoReservedEventCount = 0;
     mInfo.fifoMaxEventCount = 0;
-    mInfo.requiredPermission = "";
+    mInfo.requiredPermission =
+            desc.type == SensorType::HEART_RATE ? "android.permission.BODY_SENSORS" : "";
     mInfo.maxDelay = desc.maxDelayUs;
     mInfo.flags = desc.flags;
 }
@@ -299,6 +315,26 @@ bool IioSensor::init() {
         }
     }
 
+    if (mDesc.kind == Kind::HeartRate) {
+        const auto ir = std::find_if(mChannels.begin(), mChannels.end(), [](const IioChannel& c) {
+            return c.name == "in_intensity_ir";
+        });
+        double contact;
+
+        if (ir == mChannels.end()) {
+            LOG(ERROR) << mDesc.iioName << ": no in_intensity_ir channel";
+            return false;
+        }
+        mIrChannel = ir - mChannels.begin();
+        if (!android::base::ParseDouble(
+                    android::base::GetProperty("persist.vendor.sensors.nk.hrm_contact", ""),
+                    &contact) ||
+            contact <= 0)
+            contact = kHrmContactDefault;
+        const double saturated = kHrmSaturatedShare * (std::ldexp(1.0, ir->bits) - 1);
+        mHeartRate = std::make_unique<HeartRateEstimator>(kHrmRateHz, contact, saturated);
+    }
+
     if (mDesc.scaleProp) {
         double v;
         const std::string s = android::base::GetProperty(mDesc.scaleProp, "");
@@ -339,6 +375,8 @@ bool IioSensor::openDevice() {
     for (const auto& c : mChannels) writeAttr("scan_elements/" + c.name + "_en", "1");
     if (mHasTimestamp) writeAttr("scan_elements/in_timestamp_en", "1");
     writeAttr("buffer/length", "128");
+    /* heart rate is reported once a second: wake twice a second, not 100 times */
+    if (mHeartRate) writeAttr("buffer/watermark", "50");
 
     const int fd = open(mDevNode.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
@@ -373,6 +411,7 @@ Result IioSensor::activate(bool enable) {
         if (!openDevice() || !writeAttr("buffer/enable", "1")) return Result::BAD_VALUE;
         mEnabled = true;
         mFirst = true;
+        if (mHeartRate) mHeartRate->reset();
         applyRate();
     } else {
         writeAttr("buffer/enable", "0");
@@ -563,6 +602,17 @@ void IioSensor::convert(const uint8_t* record, std::vector<Event>* events) {
             writeAttr("buffer/enable", "0");
             mEnabled = false;
             break;
+        case Kind::HeartRate: {
+            float bpm;
+            int8_t status;
+
+            if (!mHeartRate->add(static_cast<double>(mChannels[mIrChannel].raw(record)), &bpm,
+                                 &status))
+                return;
+            e.u.heartRate.bpm = bpm;
+            e.u.heartRate.status = static_cast<V1_0::SensorStatus>(status);
+            break;
+        }
     }
 
     mFirst = false;

@@ -8,6 +8,8 @@
 
 #include <V2_1/SubHal.h>
 
+#include "HeartRate.h"
+
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -45,6 +47,7 @@ enum class Kind {
     StepCounter,
     StepDetector,
     SigMotion,
+    HeartRate,
 };
 
 struct SensorDesc {
@@ -130,6 +133,8 @@ class IioSensor {
     size_t mRecordSize = 0;
     std::string mRateAttr; /* sysfs rate attribute, or empty */
     double mLightGa = 1.0;
+    size_t mIrChannel = 0;
+    std::unique_ptr<HeartRateEstimator> mHeartRate;
 
     mutable std::mutex mLock;
     bool mEnabled = false;
