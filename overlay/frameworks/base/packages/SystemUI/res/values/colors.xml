@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 FAROVITUS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- With the blur-era shade flags off (patches/build/release/0002),
+         the shade sits on the black behind scrim in both themes, so the
+         header clock, date and carrier text must be white in light theme
+         too. The base value is black for day, made for the light blurred
+         panel; night is already white. -->
+    <color name="shade_header_text_color">#ffffffff</color>
+</resources>
