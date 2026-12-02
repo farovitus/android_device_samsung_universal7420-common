@@ -18,10 +18,6 @@ allow hal_fingerprint_default tee:unix_stream_socket connectto;
 allow hal_fingerprint_default fingerprintd_data_file:dir create_dir_perms;
 allow hal_fingerprint_default fingerprintd_data_file:file create_file_perms;
 
-# /data/vendor/biometrics/*
-allow hal_fingerprint_default biometrics_vendor_data_file:dir create_dir_perms;
-allow hal_fingerprint_default biometrics_vendor_data_file:file create_file_perms;
-
 # Fingerprint sysfs
 allow hal_fingerprint_default sysfs_fingerprint:dir search;
 allow hal_fingerprint_default sysfs_fingerprint:file r_file_perms;

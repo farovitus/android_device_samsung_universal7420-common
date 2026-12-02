@@ -1,0 +1,49 @@
+From 00d4595234307986113741c88760b3b5fcd64ebf Mon Sep 17 00:00:00 2001
+From: FAROVITUS <farovitus@gmail.com>
+Date: Wed, 2 Dec 2026 22:18:37 +0200
+Subject: [PATCH] aidl: fingerprint: look for templates in the stock library's
+ directory
+
+The S6 runs the G920F Nougat libbauthserver (G920FXXU6EQL1). Its
+FPBAuthService::set_active_group() builds its own store path,
+"/data/biometrics/fp/User_%d", compares it with the path the HAL passes
+in, logs "active_group path is diff" when they differ, and then keeps
+its own path. Templates therefore land in
+/data/biometrics/fp/User_N/User_N_<fid>tmpl.dat, whatever the HAL asks
+for.
+
+The library has no ss_fingerprint_enumerate, so the HAL lists the
+enrolments itself by scanning FINGERPRINT_DATA_DIR, which pointed at
+/data/vendor/biometrics/fp/User_N/. That directory stays empty, so after
+a reboot the framework is told there are no fingers while the library
+still holds them, and the finger disappears from Settings.
+
+I point FINGERPRINT_DATA_DIR at the library's directory, so the HAL
+passes the path the library uses and scans the directory it writes. The
+device policy already lets the HAL read and write /data/biometrics
+(fingerprintd_data_file).
+
+Found by disassembling set_active_group in the EQL1 lib64
+libbauthserver. Not built, and not run on the phone.
+
+Signed-off-by: FAROVITUS <farovitus@gmail.com>
+---
+ aidl/fingerprint/Session.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/aidl/fingerprint/Session.h b/aidl/fingerprint/Session.h
+index 8ef41b1..1b9e656 100644
+--- a/aidl/fingerprint/Session.h
++++ b/aidl/fingerprint/Session.h
+@@ -14,7 +14,7 @@
+ #include "LegacyHAL.h"
+ #include "LockoutTracker.h"
+ 
+-#define FINGERPRINT_DATA_DIR "/data/vendor/biometrics/fp/User_%d/"
++#define FINGERPRINT_DATA_DIR "/data/biometrics/fp/User_%d/"
+ 
+ using ::aidl::android::hardware::biometrics::common::DisplayState;
+ using ::aidl::android::hardware::biometrics::common::ICancellationSignal;
+-- 
+2.54.0 (Apple Git-157)
+
